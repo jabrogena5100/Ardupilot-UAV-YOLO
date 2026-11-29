@@ -68,3 +68,4 @@
 {"error": "GET /pods -> URLError", "event": "api_error", "t": "2026-11-28T03:42:58Z", "where": "list_pods"}
 {"error": "GET /pods -> URLError", "event": "api_error", "t": "2026-11-28T12:25:00Z", "where": "list_pods"}
 {"error": "GET /pods -> URLError", "event": "api_error", "t": "2026-11-28T20:25:36Z", "where": "list_pods"}
+{"error": "GET /pods -> URLError", "event": "api_error", "t": "2026-11-29T01:28:14Z", "where": "list_pods"}
