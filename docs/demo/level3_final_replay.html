@@ -443,6 +443,68 @@ table.sum th { font-size: 12px; vertical-align: bottom; }
 .subtitle b { color: var(--ink); font-weight: 600; }
 .subtitle small { margin-left: 4px; }
 
+/* ---- layout polish (2026-11-30): maps first, sticky transport, timeline markers ---- */
+#runlist { position: sticky; top: var(--pad); }
+#stage { min-width: 0; }
+#stage > * + * { margin-top: var(--pad); }
+#maps, #summary, #charts, .legend, .legend4, #dets, .notes, .layerbar { margin-top: 0; }
+#stage > #maps, #stage > .legend4, #stage > #summary, #stage > #charts, #stage > #dets, #stage > .notes, #stage > .jumps, #stage > .explain { margin-top: var(--pad); }
+#stage > .explain { margin-bottom: 0; }
+.banner { margin-top: 0; padding: 7px var(--pad); color: var(--ink-dim); }
+.banner b { color: var(--ink); }
+
+.transport { position: sticky; top: 0; z-index: 5; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+.transport .controls { padding: 8px var(--pad) 4px; gap: 10px 12px; }
+.transport .layerbar { padding: 4px var(--pad) 8px; border-top: 1px solid var(--line); }
+.controls button.primary { background: var(--traverse); color: #05121f; border-color: var(--traverse); font-weight: 600; min-width: 74px; }
+.controls button:hover, .tabs button:hover { border-color: var(--traverse); }
+#clock { font-size: 15px; font-weight: 600; min-width: 128px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* timeline: styled range with a known 14 px thumb, so event marks line up with slider positions */
+.timeline { position: relative; flex: 1 1 260px; padding-top: 14px; }
+.timeline input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 18px; margin: 0; background: none; display: block; }
+.timeline input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); }
+.timeline input[type=range]::-moz-range-track { height: 6px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); }
+.timeline input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--ink); border: 2px solid var(--traverse); cursor: grab; }
+.timeline input[type=range]::-moz-range-thumb { width: 10px; height: 10px; border-radius: 50%; background: var(--ink); border: 2px solid var(--traverse); cursor: grab; }
+.marks { position: absolute; left: 7px; right: 7px; top: 0; height: 14px; }
+.controls .mark { position: absolute; top: 0; width: 10px; height: 12px; margin-left: -5px; padding: 0; border: 0; border-radius: 0; background: none; cursor: pointer; min-width: 0; }
+.mark::before { content: ""; position: absolute; left: 4px; top: 1px; width: 2px; height: 11px; border-radius: 1px; background: currentColor; }
+.mark.g-det::after { content: ""; position: absolute; left: 1px; top: 0; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.mark.g-uav::after { content: ""; position: absolute; left: 1px; top: 0; width: 8px; height: 8px; background: currentColor; transform: rotate(45deg) scale(.8); }
+
+.jumps { padding: 8px var(--pad); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-dim); }
+.jumps:empty { display: none; }
+.jumps .jump { display: inline-flex; align-items: center; gap: 6px; }
+.jump i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.jump .tt { color: var(--ink-dim); font-variant-numeric: tabular-nums; }
+
+/* maps: three across on wide screens, headings carry the arm colour */
+#maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--pad); }
+.mapbox { max-width: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
+.mapbox h2 { font-size: 14px; margin-bottom: 8px; }
+.mapbox canvas { border-radius: 4px; }
+.mapbox .live { margin-top: 6px; line-height: 1.4; }
+
+/* charts: 2 x 2 grid */
+#charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: var(--pad); }
+.chart { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }
+.chart canvas { height: 200px; background: none; border: 0; }
+.chart .key { margin-top: 6px; line-height: 1.6; }
+.chart .key i { width: 14px; height: 3px; margin: 0 5px 2px 10px; border-radius: 2px; }
+.chart .key i:first-child { margin-left: 0; }
+
+table.sum tr:hover td { background: var(--panel-2); }
+table.sum td { font-variant-numeric: tabular-nums; }
+table.sum td:first-child { border-left: 3px solid transparent; }
+.mark:hover::before, .mark:focus-visible::before { width: 3px; left: 3.5px; }
+
+/* header wraps cleanly on narrow screens */
+header { flex-wrap: wrap; }
+.head-right { flex-wrap: wrap; justify-content: flex-end; }
+.head-right .badge, .tabs button { white-space: nowrap; }
+
 </style>
   </head>
   <body>
@@ -467,26 +529,11 @@ table.sum th { font-size: 12px; vertical-align: bottom; }
       <aside id="runlist" class="panel"></aside>
 
       <section id="stage">
-        <details id="explain" class="panel explain" open>
-          <summary>What am I looking at?</summary>
-          <div class="ex-grid">
-            <p><b>The task.</b> One UAV flies a 1 mile × 1 mile area (a 10 × 10 grid) and has to find a wildfire it was not told about.
-              The fire is simulated; the UAV sees the world only through a camera whose images are fed to a neural network.</p>
-            <p><b>Three arms, same scenario.</b> <b>Baseline</b> flies a fixed coverage patrol with no detector.
-              <b>Model A</b> is a smoke detector trained on synthetic images; <b>Model B</b> is trained on real (Boreal) images.
-              Both use the same reactive rule: when the detector reports smoke, fly to that cell and investigate before resuming the patrol.</p>
-            <p><b>How to read it.</b> Orange/grey cells are the <i>true fire</i>, which the UAV cannot see directly (hide it with “UAV’s view”).
-              Blue cells are what the UAV has flown over. Green and red circles are detector observations, coloured by comparing them with the true fire <i>after the fact</i> (the UAV itself cannot tell them apart; “UAV’s view” turns them neutral); cyan and magenta boxes are the cells it was sent to investigate.
-              Press <b>Play</b>, or drag the slider; all panels share one clock.</p>
-            <p class="caveat"><b>Limits.</b> Single UAV only. The policy is reactive and detection-triggered; there is no probability map.
-              8 scenarios on 4 ignition cells: results are descriptive, not statistical claims.
-              Model A is tested on the same synthetic imagery style it was trained on; Model B is not. Smoke is a flat billboard, not a volume.</p>
-          </div>
-        </details>
-
-        <div class="panel controls">
+        <div id="banner"></div>
+        <div id="transport" class="transport">
+        <div class="controls">
           <button id="restart" title="Back to t = 0 and play (Home)">⟲ Restart</button>
-          <button id="play" title="Space">Play</button>
+          <button id="play" class="primary" title="Space">Play</button>
           <label>speed
             <select id="speed">
               <option value="1">1×</option>
@@ -497,10 +544,13 @@ table.sum th { font-size: 12px; vertical-align: bottom; }
               <option value="120">120×</option>
             </select>
           </label>
-          <input id="slider" type="range" min="0" max="600" step="1" value="0" aria-label="timeline" />
+          <div class="timeline">
+            <div id="marks" class="marks" aria-hidden="true"></div>
+            <input id="slider" type="range" min="0" max="600" step="1" value="0" aria-label="timeline" />
+          </div>
           <span id="clock" class="mono">t = 0 s</span>
         </div>
-        <div class="panel layerbar">
+        <div class="layerbar">
           <span class="layers">
             <label class="g-truth"><input type="checkbox" id="l-fire" checked /> fire ground truth</label>
             <label class="g-uav"><input type="checkbox" id="l-cov" checked /> UAV coverage</label>
@@ -512,8 +562,9 @@ table.sum th { font-size: 12px; vertical-align: bottom; }
             <button id="pre-uav" title="Hide the fire truth: shows only what the UAV has covered, detected and chosen to investigate. Detections and investigation boxes turn neutral because telling true from false needs the hidden fire.">UAV’s view (hide truth)</button>
             <button id="pre-all">Show everything</button>
           </span>
-          <span id="jumps" class="jumps"></span>
         </div>
+        </div>
+        <div id="maps"></div>
         <div class="legend legend4">
           <div><b class="g-truth">Ground truth (not visible to the UAV)</b>
             <span><i class="sw sw-burning"></i>burning cell</span>
@@ -532,8 +583,24 @@ table.sum th { font-size: 12px; vertical-align: bottom; }
             <span><i class="sw" style="border:2px dashed #e040fb;background:none"></i>investigated, no fire (false priority)</span>
             <span class="dim">whole-run summary; timing not recorded</span></div>
         </div>
-        <div id="banner"></div>
-        <div id="maps"></div>
+        <div id="jumps" class="panel jumps"></div>
+        <details id="explain" class="panel explain" open>
+          <summary>What am I looking at?</summary>
+          <div class="ex-grid">
+            <p><b>The task.</b> One UAV flies a 1 mile × 1 mile area (a 10 × 10 grid) and has to find a wildfire it was not told about.
+              The fire is simulated; the UAV sees the world only through a camera whose images are fed to a neural network.</p>
+            <p><b>Three arms, same scenario.</b> <b>Baseline</b> flies a fixed coverage patrol with no detector.
+              <b>Model A</b> is a smoke detector trained on synthetic images; <b>Model B</b> is trained on real (Boreal) images.
+              Both use the same reactive rule: when the detector reports smoke, fly to that cell and investigate before resuming the patrol.</p>
+            <p><b>How to read it.</b> Orange/grey cells are the <i>true fire</i>, which the UAV cannot see directly (hide it with “UAV’s view”).
+              Blue cells are what the UAV has flown over. Green and red circles are detector observations, coloured by comparing them with the true fire <i>after the fact</i> (the UAV itself cannot tell them apart; “UAV’s view” turns them neutral); cyan and magenta boxes are the cells it was sent to investigate.
+              Press <b>Play</b>, or drag the slider; all panels share one clock.</p>
+            <p class="caveat"><b>Limits.</b> Single UAV only. The policy is reactive and detection-triggered; there is no probability map.
+              8 scenarios on 4 ignition cells: results are descriptive, not statistical claims.
+              Model A is tested on the same synthetic imagery style it was trained on; Model B is not. Smoke is a flat billboard, not a volume.</p>
+          </div>
+        </details>
+
         <div id="summary"></div>
         <div id="charts"></div>
         <div id="dets" class="panel"></div>
@@ -764,7 +831,7 @@ function renderSummary(ps) {
   if (!rows.length) { $("summary").innerHTML = ""; return; }
   const cap = (x, unit = " s") => x.na ? na(x.na, "n/a") : x.cap !== undefined ? `<td class="cap" title="not observed within the run window; the true time is at least this">≥ ${fmt(x.cap, 0)}${unit}<sup>capped</sup></td>` : `<td>${fmt(x.v, 1)}${unit}</td>`;
   const cols = [
-    ["Arm", (m, d, p) => `<td>${esc(p.title)}</td>`],
+    ["Arm", (m, d, p) => `<td style="border-left-color:${S.mode === "compare" ? ARM_COLOR[famOf(p.arm)] || "#fff" : "#4a9eff"}">${esc(p.title)}</td>`],
     ["First true detection", (m) => cap(m.firstTP)],
     ["Ignition cell first reached by UAV", (m) => cap(m.ignVisit)],
     ["Coverage (cells visited)", (m) => m.coverage === null ? na("not recorded") : `<td>${fmt(100 * m.coverage, 0)}%</td>`],
@@ -784,12 +851,15 @@ function renderJumps(ps) {
   const items = [];
   for (const p of ps) if (p.run) {
     const m = metricsOf(p.run), who = famOf(p.arm) === "baseline" ? "baseline" : "Model " + famOf(p.arm);
-    if (m.firstTP.v !== undefined) items.push([m.firstTP.v, `first true detection · ${who}`, "g-det"]);
-    if (m.ignVisit.v !== undefined) items.push([m.ignVisit.v, `UAV reaches ignition cell · ${who}`, "g-uav"]);
+    const c = S.mode === "compare" ? ARM_COLOR[famOf(p.arm)] || "#fff" : "#4a9eff";
+    if (m.firstTP.v !== undefined) items.push([m.firstTP.v, `first true detection · ${who}`, "g-det", c]);
+    if (m.ignVisit.v !== undefined) items.push([m.ignVisit.v, `UAV reaches ignition cell · ${who}`, "g-uav", c]);
   }
   items.sort((a, b) => a[0] - b[0]);
-  $("jumps").innerHTML = items.length ? "Jump to: " + items.map((it) => `<button class="jump ${it[2]}" data-t="${it[0]}">${esc(it[1])} (${it[0].toFixed(0)} s)</button>`).join("") : "";
-  $("jumps").querySelectorAll("button.jump").forEach((b) => (b.onclick = () => { S.t = Math.min(S.tmax, +b.dataset.t); draw(); }));
+  const armCol = (it) => it[3];
+  $("jumps").innerHTML = items.length ? "Key moments (click to jump): " + items.map((it) => `<button class="jump ${it[2]}" data-t="${it[0]}"><i style="background:${armCol(it)}"></i>${esc(it[1])} <span class="tt">${it[0].toFixed(0)} s</span></button>`).join("") : "";
+  $("marks").innerHTML = items.map((it) => `<button class="mark ${it[2]}" data-t="${it[0]}" style="left:${(100 * Math.min(it[0], S.tmax)) / S.tmax}%;color:${armCol(it)}" title="${esc(it[1])} (${it[0].toFixed(0)} s)"></button>`).join("");
+  document.querySelectorAll("#jumps button.jump, #marks button.mark").forEach((b) => (b.onclick = () => { S.t = Math.min(S.tmax, +b.dataset.t); draw(); }));
 }
 
 /* ---------------- map drawing ---------------- */
@@ -814,18 +884,24 @@ function drawMap(cv, d, t) {
       const [x, y] = cxy(c.i, c.j), burnt = t >= c.ignite_t + d.burn_s;
       g.fillStyle = burnt ? "rgba(90,97,105,0.60)" : "rgba(255,87,34,0.80)"; g.fillRect(x, y, C, C);
     }
-  g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = 1;
+  g.strokeStyle = "rgba(255,255,255,0.11)"; g.lineWidth = 1;
   for (let k = 0; k <= N; k++) { g.beginPath(); g.moveTo(k * C, 0); g.lineTo(k * C, W); g.stroke(); g.beginPath(); g.moveTo(0, k * C); g.lineTo(W, k * C); g.stroke(); }
+  // cell indices (i = east along the bottom, j = north up the left), same convention as the banner
+  g.fillStyle = "rgba(230,237,243,0.38)"; g.font = "15px ui-monospace,monospace";
+  for (let k = 0; k < N; k++) {
+    g.textAlign = "right"; g.fillText(String(k), (k + 1) * C - 4, W - 5);
+    if (k > 0) { g.textAlign = "left"; g.fillText(String(k), 4, (N - k) * C - 5); }
+  }
   if ($("l-fire").checked)
     for (const ig of d.meta.ignition || []) {
       const [x, y] = cxy(ig[0], ig[1]); g.strokeStyle = "#ffc61a"; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, C - 4, C - 4);
     }
   if ($("l-inv").checked && d.investigation) {
-    g.lineWidth = 2; g.setLineDash([5, 3]); g.font = "bold 11px sans-serif"; g.textAlign = "left";
+    g.lineWidth = 2; g.setLineDash([5, 3]); g.font = "bold 16px sans-serif"; g.textAlign = "left";
     for (const tg of d.investigation.targets) {
       const [x, y] = cxy(tg.i, tg.j), col = !$("l-fire").checked ? "#e8e8e8" : (tg.near_fire === false ? "#e040fb" : "#3de0e0");  // truth hidden: no hindsight colouring
       g.strokeStyle = col; g.strokeRect(x + 5, y + 5, C - 10, C - 10);
-      g.setLineDash([]); g.fillStyle = col; g.fillText(String(tg.order), x + 8, y + 17); g.setLineDash([5, 3]);
+      g.setLineDash([]); g.fillStyle = col; g.fillText(String(tg.order), x + 9, y + 22); g.setLineDash([5, 3]);
     }
     g.setLineDash([]);
   }
@@ -841,8 +917,8 @@ function drawMap(cv, d, t) {
       const fp = a.q.correct === 0, col = !$("l-fire").checked ? "232,200,90" : (fp ? "244,86,74" : "53,208,127"), fresh = t - a.last < 15;  // truth hidden: the UAV cannot tell true from false
       g.fillStyle = `rgba(${col},${0.25 + 0.55 * a.best})`; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
       g.lineWidth = fresh ? 3 : 1; g.strokeStyle = `rgb(${col})`; g.stroke();
-      g.fillStyle = "#fff"; g.font = "11px ui-monospace,monospace"; g.textAlign = "center";
-      g.fillText(a.best.toFixed(2), cx, cy + r + 11);
+      g.fillStyle = "#fff"; g.font = "15px ui-monospace,monospace"; g.textAlign = "center";
+      g.fillText(a.best.toFixed(2), cx, cy + r + 15);
     }
   }
   const tj = d.trajectory; let uav = "";
@@ -865,10 +941,10 @@ function drawMap(cv, d, t) {
       } else uav = "UAV: telemetry gap here";
     } else uav = "UAV: before first telemetry sample";
   } else if ($("l-trail").checked && !tj) {
-    g.fillStyle = "#f4564a"; g.font = "12px sans-serif"; g.textAlign = "left"; g.fillText("no UAV path: " + (d.missing.trajectory || "n/a"), 8, W - 8);
+    g.fillStyle = "#f4564a"; g.font = "18px sans-serif"; g.textAlign = "left"; g.fillText("no UAV path: " + (d.missing.trajectory || "n/a"), 8, W - 8);
   }
-  if (uav) { g.fillStyle = "#e6edf3"; g.font = "12px ui-monospace,monospace"; g.textAlign = "left"; g.fillText(uav, 8, 16); }
-  g.fillStyle = "rgba(230,237,243,.7)"; g.font = "bold 12px sans-serif"; g.textAlign = "right"; g.fillText("N ↑", W - 8, 16);
+  if (uav) { g.font = "17px ui-monospace,monospace"; g.textAlign = "left"; g.fillStyle = "rgba(5,8,12,.7)"; g.fillRect(4, 4, g.measureText(uav).width + 10, 24); g.fillStyle = "#e6edf3"; g.fillText(uav, 9, 22); }
+  g.fillStyle = "rgba(230,237,243,.8)"; g.font = "bold 17px sans-serif"; g.textAlign = "right"; g.fillText("N ↑", W - 9, 22);
 }
 
 function liveText(d, t) {
@@ -891,11 +967,12 @@ function plot(cv, series, o) {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   cv.width = w * dpr; cv.height = h * dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  const L = 36, R = 8, T = 8, B = 20, xmax = o.xmax, ymax = o.ymax || 1;
+  const L = 38, R = 8, T = 8, B = 20, xmax = o.xmax, ymax = o.ymax || 1, yfmt = o.yfmt || ((y) => String(+y.toFixed(2)));
   const X = (x) => L + (x / xmax) * (w - L - R), Y = (y) => h - B - (y / ymax) * (h - T - B);
   g.strokeStyle = "#2b3540"; g.fillStyle = "#8b98a5"; g.font = "10px sans-serif"; g.lineWidth = 1;
-  for (let k = 0; k <= 4; k++) { const y = (ymax * k) / 4; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.textAlign = "right"; g.fillText(+y.toFixed(2), L - 4, Y(y) + 3); }
-  for (let x = 0; x <= xmax; x += 100) { g.textAlign = "center"; g.fillText(x, X(x), h - 6); }
+  const nt = o.yticks || 4;
+  for (let k = 0; k <= nt; k++) { const y = (ymax * k) / nt; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.textAlign = "right"; g.fillText(yfmt(y), L - 4, Y(y) + 3); }
+  for (let x = 0; x <= xmax; x += 100) { g.textAlign = "center"; g.fillText(x + (x === xmax ? " s" : ""), X(x), h - 6); }
   for (const s of series) {
     g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 1.6; g.setLineDash(s.dash || []);
     if (s.mode === "points") {
@@ -913,12 +990,26 @@ function plot(cv, series, o) {
     }
     g.setLineDash([]);
   }
-  g.strokeStyle = "#e6edf3"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(S.t), T); g.lineTo(X(S.t), h - B); g.stroke();
+  g.strokeStyle = "rgba(230,237,243,.8)"; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(S.t), T); g.lineTo(X(S.t), h - B); g.stroke(); g.setLineDash([]);
 }
+
+// "Nice" y axis: step of 1, 2, 2.5 or 5 x 10^k (integer steps only for counts), about five gridlines, top at or above v.
+// Display only; the data are untouched.
+function niceAxis(v, floor, integer) {
+  v = Math.max(v || 0, floor || 0); if (v <= 0) return { max: 1, n: 4 };
+  const raw = v / 5, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = 10 * p;
+  for (const m of [1, 2, 2.5, 5]) { const st = m * p; if (integer && (st < 1 || st % 1)) continue; if (st >= raw - 1e-12) { step = st; break; } }
+  if (integer) step = Math.max(1, step);
+  const n = Math.max(1, Math.ceil(v / step - 1e-9));
+  return { max: n * step, n };
+}
+const seriesMax = (ser) => Math.max(0, ...ser.flatMap((s) => s.y.filter((y) => y !== null && Number.isFinite(y))));
 
 function cum(dets, pred) { const xs = [0], ys = [0]; let n = 0; for (const d of dets.filter(pred)) { n++; xs.push(d.t, d.t); ys.push(n - 1, n); } return [xs, ys]; }
 
 let chartSpecs = [];
+const ax = (a) => ({ ymax: a.max, yticks: a.n });
 function renderCharts(ps) {
   const have = ps.filter((p) => p.run);
   chartSpecs = [];
@@ -927,9 +1018,9 @@ function renderCharts(ps) {
   const det = have.filter((p) => p.run.detections && p.run.meta.detector_enabled !== false);
   const maxCnt = Math.max(5, ...det.map((p) => p.run.detections.length));
   const key = (arr) => arr.map((p) => `<i style="background:${col(p)}"></i>${esc(p.title)}`).join("");
-  chartSpecs.push({ title: "Coverage (fraction of cells visited)", ymax: 0.5, key: key(have),
-    series: have.filter((p) => p.run.coverage_t).map((p) => ({ x: p.run.coverage_t.t, y: p.run.coverage_t.visited_frac, color: col(p) })) });
-  chartSpecs.push({ title: "Cumulative detections: solid = true, dashed = false positive", ymax: maxCnt, key: key(det),
+  const covSer = have.filter((p) => p.run.coverage_t).map((p) => ({ x: p.run.coverage_t.t, y: p.run.coverage_t.visited_frac, color: col(p) }));
+  chartSpecs.push({ title: "Coverage (% of cells visited)", ...ax(niceAxis(seriesMax(covSer), 0.2)), yfmt: (y) => Math.round(100 * y) + "%", key: key(have), series: covSer });
+  chartSpecs.push({ title: "Cumulative detections: solid = true, dashed = false positive", ...ax(niceAxis(maxCnt, 5, true)), yfmt: (y) => String(Math.round(y)), key: key(det),
     series: det.flatMap((p) => { const a = cum(p.run.detections, (d) => d.correct === 1), b = cum(p.run.detections, (d) => d.correct === 0);
       return [{ x: a[0], y: a[1], color: col(p), mode: "step" }, { x: b[0], y: b[1], color: col(p), mode: "step", dash: [4, 3] }]; }) });
   chartSpecs.push({ title: "Detection confidence: dot = true, × = false positive; dotted line = run threshold", ymax: 1, key: key(det),
@@ -937,12 +1028,12 @@ function renderCharts(ps) {
       const s = [{ x: tp.map((q) => q.t), y: tp.map((q) => q.conf), color: col(p), mode: "points" }, { x: fp.map((q) => q.t), y: fp.map((q) => q.conf), color: col(p), mode: "points", cross: true }];
       if (p.run.meta.conf_threshold) s.push({ x: [0], y: [Number(p.run.meta.conf_threshold)], color: col(p), mode: "hline", dash: [2, 4] });
       return s; }) });
-  chartSpecs.push({ title: "Fire ground truth: cells burning + burnt", ymax: 40, key: key(have),
-    series: have.filter((p) => p.run.fire_t).map((p) => ({ x: p.run.fire_t.t, y: p.run.fire_t.t.map((_, k) => p.run.fire_t.burning_cnt[k] + p.run.fire_t.burnt_cnt[k]), color: col(p) })) });
+  const fireSer = have.filter((p) => p.run.fire_t).map((p) => ({ x: p.run.fire_t.t, y: p.run.fire_t.t.map((_, k) => p.run.fire_t.burning_cnt[k] + p.run.fire_t.burnt_cnt[k]), color: col(p) }));
+  chartSpecs.push({ title: "Fire ground truth: cells burning + burnt", ...ax(niceAxis(seriesMax(fireSer), 10, true)), yfmt: (y) => String(Math.round(y)), key: key(have), series: fireSer });
   $("charts").innerHTML = chartSpecs.map((c, k) => `<div class="chart"><h2>${esc(c.title)}</h2><canvas id="ch${k}"></canvas><div class="key">${c.key}${c.series.length ? "" : " &nbsp; no data"}</div></div>`).join("");
 }
 
-function drawCharts() { chartSpecs.forEach((c, k) => { const cv = $("ch" + k); if (cv) plot(cv, c.series, { xmax: S.tmax, ymax: c.ymax }); }); }
+function drawCharts() { chartSpecs.forEach((c, k) => { const cv = $("ch" + k); if (cv) plot(cv, c.series, { xmax: S.tmax, ymax: c.ymax, yticks: c.yticks, yfmt: c.yfmt }); }); }
 
 function renderDets() {
   const el = $("dets");

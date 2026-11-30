@@ -220,7 +220,7 @@ function renderSummary(ps) {
   if (!rows.length) { $("summary").innerHTML = ""; return; }
   const cap = (x, unit = " s") => x.na ? na(x.na, "n/a") : x.cap !== undefined ? `<td class="cap" title="not observed within the run window; the true time is at least this">≥ ${fmt(x.cap, 0)}${unit}<sup>capped</sup></td>` : `<td>${fmt(x.v, 1)}${unit}</td>`;
   const cols = [
-    ["Arm", (m, d, p) => `<td>${esc(p.title)}</td>`],
+    ["Arm", (m, d, p) => `<td style="border-left-color:${S.mode === "compare" ? ARM_COLOR[famOf(p.arm)] || "#fff" : "#4a9eff"}">${esc(p.title)}</td>`],
     ["First true detection", (m) => cap(m.firstTP)],
     ["Ignition cell first reached by UAV", (m) => cap(m.ignVisit)],
     ["Coverage (cells visited)", (m) => m.coverage === null ? na("not recorded") : `<td>${fmt(100 * m.coverage, 0)}%</td>`],
@@ -240,12 +240,15 @@ function renderJumps(ps) {
   const items = [];
   for (const p of ps) if (p.run) {
     const m = metricsOf(p.run), who = famOf(p.arm) === "baseline" ? "baseline" : "Model " + famOf(p.arm);
-    if (m.firstTP.v !== undefined) items.push([m.firstTP.v, `first true detection · ${who}`, "g-det"]);
-    if (m.ignVisit.v !== undefined) items.push([m.ignVisit.v, `UAV reaches ignition cell · ${who}`, "g-uav"]);
+    const c = S.mode === "compare" ? ARM_COLOR[famOf(p.arm)] || "#fff" : "#4a9eff";
+    if (m.firstTP.v !== undefined) items.push([m.firstTP.v, `first true detection · ${who}`, "g-det", c]);
+    if (m.ignVisit.v !== undefined) items.push([m.ignVisit.v, `UAV reaches ignition cell · ${who}`, "g-uav", c]);
   }
   items.sort((a, b) => a[0] - b[0]);
-  $("jumps").innerHTML = items.length ? "Jump to: " + items.map((it) => `<button class="jump ${it[2]}" data-t="${it[0]}">${esc(it[1])} (${it[0].toFixed(0)} s)</button>`).join("") : "";
-  $("jumps").querySelectorAll("button.jump").forEach((b) => (b.onclick = () => { S.t = Math.min(S.tmax, +b.dataset.t); draw(); }));
+  const armCol = (it) => it[3];
+  $("jumps").innerHTML = items.length ? "Key moments (click to jump): " + items.map((it) => `<button class="jump ${it[2]}" data-t="${it[0]}"><i style="background:${armCol(it)}"></i>${esc(it[1])} <span class="tt">${it[0].toFixed(0)} s</span></button>`).join("") : "";
+  $("marks").innerHTML = items.map((it) => `<button class="mark ${it[2]}" data-t="${it[0]}" style="left:${(100 * Math.min(it[0], S.tmax)) / S.tmax}%;color:${armCol(it)}" title="${esc(it[1])} (${it[0].toFixed(0)} s)"></button>`).join("");
+  document.querySelectorAll("#jumps button.jump, #marks button.mark").forEach((b) => (b.onclick = () => { S.t = Math.min(S.tmax, +b.dataset.t); draw(); }));
 }
 
 /* ---------------- map drawing ---------------- */
@@ -270,18 +273,24 @@ function drawMap(cv, d, t) {
       const [x, y] = cxy(c.i, c.j), burnt = t >= c.ignite_t + d.burn_s;
       g.fillStyle = burnt ? "rgba(90,97,105,0.60)" : "rgba(255,87,34,0.80)"; g.fillRect(x, y, C, C);
     }
-  g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = 1;
+  g.strokeStyle = "rgba(255,255,255,0.11)"; g.lineWidth = 1;
   for (let k = 0; k <= N; k++) { g.beginPath(); g.moveTo(k * C, 0); g.lineTo(k * C, W); g.stroke(); g.beginPath(); g.moveTo(0, k * C); g.lineTo(W, k * C); g.stroke(); }
+  // cell indices (i = east along the bottom, j = north up the left), same convention as the banner
+  g.fillStyle = "rgba(230,237,243,0.38)"; g.font = "15px ui-monospace,monospace";
+  for (let k = 0; k < N; k++) {
+    g.textAlign = "right"; g.fillText(String(k), (k + 1) * C - 4, W - 5);
+    if (k > 0) { g.textAlign = "left"; g.fillText(String(k), 4, (N - k) * C - 5); }
+  }
   if ($("l-fire").checked)
     for (const ig of d.meta.ignition || []) {
       const [x, y] = cxy(ig[0], ig[1]); g.strokeStyle = "#ffc61a"; g.lineWidth = 2; g.strokeRect(x + 2, y + 2, C - 4, C - 4);
     }
   if ($("l-inv").checked && d.investigation) {
-    g.lineWidth = 2; g.setLineDash([5, 3]); g.font = "bold 11px sans-serif"; g.textAlign = "left";
+    g.lineWidth = 2; g.setLineDash([5, 3]); g.font = "bold 16px sans-serif"; g.textAlign = "left";
     for (const tg of d.investigation.targets) {
       const [x, y] = cxy(tg.i, tg.j), col = !$("l-fire").checked ? "#e8e8e8" : (tg.near_fire === false ? "#e040fb" : "#3de0e0");  // truth hidden: no hindsight colouring
       g.strokeStyle = col; g.strokeRect(x + 5, y + 5, C - 10, C - 10);
-      g.setLineDash([]); g.fillStyle = col; g.fillText(String(tg.order), x + 8, y + 17); g.setLineDash([5, 3]);
+      g.setLineDash([]); g.fillStyle = col; g.fillText(String(tg.order), x + 9, y + 22); g.setLineDash([5, 3]);
     }
     g.setLineDash([]);
   }
@@ -297,8 +306,8 @@ function drawMap(cv, d, t) {
       const fp = a.q.correct === 0, col = !$("l-fire").checked ? "232,200,90" : (fp ? "244,86,74" : "53,208,127"), fresh = t - a.last < 15;  // truth hidden: the UAV cannot tell true from false
       g.fillStyle = `rgba(${col},${0.25 + 0.55 * a.best})`; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill();
       g.lineWidth = fresh ? 3 : 1; g.strokeStyle = `rgb(${col})`; g.stroke();
-      g.fillStyle = "#fff"; g.font = "11px ui-monospace,monospace"; g.textAlign = "center";
-      g.fillText(a.best.toFixed(2), cx, cy + r + 11);
+      g.fillStyle = "#fff"; g.font = "15px ui-monospace,monospace"; g.textAlign = "center";
+      g.fillText(a.best.toFixed(2), cx, cy + r + 15);
     }
   }
   const tj = d.trajectory; let uav = "";
@@ -321,10 +330,10 @@ function drawMap(cv, d, t) {
       } else uav = "UAV: telemetry gap here";
     } else uav = "UAV: before first telemetry sample";
   } else if ($("l-trail").checked && !tj) {
-    g.fillStyle = "#f4564a"; g.font = "12px sans-serif"; g.textAlign = "left"; g.fillText("no UAV path: " + (d.missing.trajectory || "n/a"), 8, W - 8);
+    g.fillStyle = "#f4564a"; g.font = "18px sans-serif"; g.textAlign = "left"; g.fillText("no UAV path: " + (d.missing.trajectory || "n/a"), 8, W - 8);
   }
-  if (uav) { g.fillStyle = "#e6edf3"; g.font = "12px ui-monospace,monospace"; g.textAlign = "left"; g.fillText(uav, 8, 16); }
-  g.fillStyle = "rgba(230,237,243,.7)"; g.font = "bold 12px sans-serif"; g.textAlign = "right"; g.fillText("N ↑", W - 8, 16);
+  if (uav) { g.font = "17px ui-monospace,monospace"; g.textAlign = "left"; g.fillStyle = "rgba(5,8,12,.7)"; g.fillRect(4, 4, g.measureText(uav).width + 10, 24); g.fillStyle = "#e6edf3"; g.fillText(uav, 9, 22); }
+  g.fillStyle = "rgba(230,237,243,.8)"; g.font = "bold 17px sans-serif"; g.textAlign = "right"; g.fillText("N ↑", W - 9, 22);
 }
 
 function liveText(d, t) {
@@ -347,11 +356,12 @@ function plot(cv, series, o) {
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   cv.width = w * dpr; cv.height = h * dpr;
   const g = cv.getContext("2d"); g.scale(dpr, dpr);
-  const L = 36, R = 8, T = 8, B = 20, xmax = o.xmax, ymax = o.ymax || 1;
+  const L = 38, R = 8, T = 8, B = 20, xmax = o.xmax, ymax = o.ymax || 1, yfmt = o.yfmt || ((y) => String(+y.toFixed(2)));
   const X = (x) => L + (x / xmax) * (w - L - R), Y = (y) => h - B - (y / ymax) * (h - T - B);
   g.strokeStyle = "#2b3540"; g.fillStyle = "#8b98a5"; g.font = "10px sans-serif"; g.lineWidth = 1;
-  for (let k = 0; k <= 4; k++) { const y = (ymax * k) / 4; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.textAlign = "right"; g.fillText(+y.toFixed(2), L - 4, Y(y) + 3); }
-  for (let x = 0; x <= xmax; x += 100) { g.textAlign = "center"; g.fillText(x, X(x), h - 6); }
+  const nt = o.yticks || 4;
+  for (let k = 0; k <= nt; k++) { const y = (ymax * k) / nt; g.beginPath(); g.moveTo(L, Y(y)); g.lineTo(w - R, Y(y)); g.stroke(); g.textAlign = "right"; g.fillText(yfmt(y), L - 4, Y(y) + 3); }
+  for (let x = 0; x <= xmax; x += 100) { g.textAlign = "center"; g.fillText(x + (x === xmax ? " s" : ""), X(x), h - 6); }
   for (const s of series) {
     g.strokeStyle = g.fillStyle = s.color; g.lineWidth = 1.6; g.setLineDash(s.dash || []);
     if (s.mode === "points") {
@@ -369,12 +379,26 @@ function plot(cv, series, o) {
     }
     g.setLineDash([]);
   }
-  g.strokeStyle = "#e6edf3"; g.lineWidth = 1; g.beginPath(); g.moveTo(X(S.t), T); g.lineTo(X(S.t), h - B); g.stroke();
+  g.strokeStyle = "rgba(230,237,243,.8)"; g.lineWidth = 1; g.setLineDash([3, 3]); g.beginPath(); g.moveTo(X(S.t), T); g.lineTo(X(S.t), h - B); g.stroke(); g.setLineDash([]);
 }
+
+// "Nice" y axis: step of 1, 2, 2.5 or 5 x 10^k (integer steps only for counts), about five gridlines, top at or above v.
+// Display only; the data are untouched.
+function niceAxis(v, floor, integer) {
+  v = Math.max(v || 0, floor || 0); if (v <= 0) return { max: 1, n: 4 };
+  const raw = v / 5, p = Math.pow(10, Math.floor(Math.log10(raw)));
+  let step = 10 * p;
+  for (const m of [1, 2, 2.5, 5]) { const st = m * p; if (integer && (st < 1 || st % 1)) continue; if (st >= raw - 1e-12) { step = st; break; } }
+  if (integer) step = Math.max(1, step);
+  const n = Math.max(1, Math.ceil(v / step - 1e-9));
+  return { max: n * step, n };
+}
+const seriesMax = (ser) => Math.max(0, ...ser.flatMap((s) => s.y.filter((y) => y !== null && Number.isFinite(y))));
 
 function cum(dets, pred) { const xs = [0], ys = [0]; let n = 0; for (const d of dets.filter(pred)) { n++; xs.push(d.t, d.t); ys.push(n - 1, n); } return [xs, ys]; }
 
 let chartSpecs = [];
+const ax = (a) => ({ ymax: a.max, yticks: a.n });
 function renderCharts(ps) {
   const have = ps.filter((p) => p.run);
   chartSpecs = [];
@@ -383,9 +407,9 @@ function renderCharts(ps) {
   const det = have.filter((p) => p.run.detections && p.run.meta.detector_enabled !== false);
   const maxCnt = Math.max(5, ...det.map((p) => p.run.detections.length));
   const key = (arr) => arr.map((p) => `<i style="background:${col(p)}"></i>${esc(p.title)}`).join("");
-  chartSpecs.push({ title: "Coverage (fraction of cells visited)", ymax: 0.5, key: key(have),
-    series: have.filter((p) => p.run.coverage_t).map((p) => ({ x: p.run.coverage_t.t, y: p.run.coverage_t.visited_frac, color: col(p) })) });
-  chartSpecs.push({ title: "Cumulative detections: solid = true, dashed = false positive", ymax: maxCnt, key: key(det),
+  const covSer = have.filter((p) => p.run.coverage_t).map((p) => ({ x: p.run.coverage_t.t, y: p.run.coverage_t.visited_frac, color: col(p) }));
+  chartSpecs.push({ title: "Coverage (% of cells visited)", ...ax(niceAxis(seriesMax(covSer), 0.2)), yfmt: (y) => Math.round(100 * y) + "%", key: key(have), series: covSer });
+  chartSpecs.push({ title: "Cumulative detections: solid = true, dashed = false positive", ...ax(niceAxis(maxCnt, 5, true)), yfmt: (y) => String(Math.round(y)), key: key(det),
     series: det.flatMap((p) => { const a = cum(p.run.detections, (d) => d.correct === 1), b = cum(p.run.detections, (d) => d.correct === 0);
       return [{ x: a[0], y: a[1], color: col(p), mode: "step" }, { x: b[0], y: b[1], color: col(p), mode: "step", dash: [4, 3] }]; }) });
   chartSpecs.push({ title: "Detection confidence: dot = true, × = false positive; dotted line = run threshold", ymax: 1, key: key(det),
@@ -393,12 +417,12 @@ function renderCharts(ps) {
       const s = [{ x: tp.map((q) => q.t), y: tp.map((q) => q.conf), color: col(p), mode: "points" }, { x: fp.map((q) => q.t), y: fp.map((q) => q.conf), color: col(p), mode: "points", cross: true }];
       if (p.run.meta.conf_threshold) s.push({ x: [0], y: [Number(p.run.meta.conf_threshold)], color: col(p), mode: "hline", dash: [2, 4] });
       return s; }) });
-  chartSpecs.push({ title: "Fire ground truth: cells burning + burnt", ymax: 40, key: key(have),
-    series: have.filter((p) => p.run.fire_t).map((p) => ({ x: p.run.fire_t.t, y: p.run.fire_t.t.map((_, k) => p.run.fire_t.burning_cnt[k] + p.run.fire_t.burnt_cnt[k]), color: col(p) })) });
+  const fireSer = have.filter((p) => p.run.fire_t).map((p) => ({ x: p.run.fire_t.t, y: p.run.fire_t.t.map((_, k) => p.run.fire_t.burning_cnt[k] + p.run.fire_t.burnt_cnt[k]), color: col(p) }));
+  chartSpecs.push({ title: "Fire ground truth: cells burning + burnt", ...ax(niceAxis(seriesMax(fireSer), 10, true)), yfmt: (y) => String(Math.round(y)), key: key(have), series: fireSer });
   $("charts").innerHTML = chartSpecs.map((c, k) => `<div class="chart"><h2>${esc(c.title)}</h2><canvas id="ch${k}"></canvas><div class="key">${c.key}${c.series.length ? "" : " &nbsp; no data"}</div></div>`).join("");
 }
 
-function drawCharts() { chartSpecs.forEach((c, k) => { const cv = $("ch" + k); if (cv) plot(cv, c.series, { xmax: S.tmax, ymax: c.ymax }); }); }
+function drawCharts() { chartSpecs.forEach((c, k) => { const cv = $("ch" + k); if (cv) plot(cv, c.series, { xmax: S.tmax, ymax: c.ymax, yticks: c.yticks, yfmt: c.yfmt }); }); }
 
 function renderDets() {
   const el = $("dets");

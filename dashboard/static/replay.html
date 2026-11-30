@@ -29,26 +29,11 @@
       <aside id="runlist" class="panel"></aside>
 
       <section id="stage">
-        <details id="explain" class="panel explain" open>
-          <summary>What am I looking at?</summary>
-          <div class="ex-grid">
-            <p><b>The task.</b> One UAV flies a 1 mile × 1 mile area (a 10 × 10 grid) and has to find a wildfire it was not told about.
-              The fire is simulated; the UAV sees the world only through a camera whose images are fed to a neural network.</p>
-            <p><b>Three arms, same scenario.</b> <b>Baseline</b> flies a fixed coverage patrol with no detector.
-              <b>Model A</b> is a smoke detector trained on synthetic images; <b>Model B</b> is trained on real (Boreal) images.
-              Both use the same reactive rule: when the detector reports smoke, fly to that cell and investigate before resuming the patrol.</p>
-            <p><b>How to read it.</b> Orange/grey cells are the <i>true fire</i>, which the UAV cannot see directly (hide it with “UAV’s view”).
-              Blue cells are what the UAV has flown over. Green and red circles are detector observations, coloured by comparing them with the true fire <i>after the fact</i> (the UAV itself cannot tell them apart; “UAV’s view” turns them neutral); cyan and magenta boxes are the cells it was sent to investigate.
-              Press <b>Play</b>, or drag the slider; all panels share one clock.</p>
-            <p class="caveat"><b>Limits.</b> Single UAV only. The policy is reactive and detection-triggered; there is no probability map.
-              8 scenarios on 4 ignition cells: results are descriptive, not statistical claims.
-              Model A is tested on the same synthetic imagery style it was trained on; Model B is not. Smoke is a flat billboard, not a volume.</p>
-          </div>
-        </details>
-
-        <div class="panel controls">
+        <div id="banner"></div>
+        <div id="transport" class="transport">
+        <div class="controls">
           <button id="restart" title="Back to t = 0 and play (Home)">⟲ Restart</button>
-          <button id="play" title="Space">Play</button>
+          <button id="play" class="primary" title="Space">Play</button>
           <label>speed
             <select id="speed">
               <option value="1">1×</option>
@@ -59,10 +44,13 @@
               <option value="120">120×</option>
             </select>
           </label>
-          <input id="slider" type="range" min="0" max="600" step="1" value="0" aria-label="timeline" />
+          <div class="timeline">
+            <div id="marks" class="marks" aria-hidden="true"></div>
+            <input id="slider" type="range" min="0" max="600" step="1" value="0" aria-label="timeline" />
+          </div>
           <span id="clock" class="mono">t = 0 s</span>
         </div>
-        <div class="panel layerbar">
+        <div class="layerbar">
           <span class="layers">
             <label class="g-truth"><input type="checkbox" id="l-fire" checked /> fire ground truth</label>
             <label class="g-uav"><input type="checkbox" id="l-cov" checked /> UAV coverage</label>
@@ -74,8 +62,9 @@
             <button id="pre-uav" title="Hide the fire truth: shows only what the UAV has covered, detected and chosen to investigate. Detections and investigation boxes turn neutral because telling true from false needs the hidden fire.">UAV’s view (hide truth)</button>
             <button id="pre-all">Show everything</button>
           </span>
-          <span id="jumps" class="jumps"></span>
         </div>
+        </div>
+        <div id="maps"></div>
         <div class="legend legend4">
           <div><b class="g-truth">Ground truth (not visible to the UAV)</b>
             <span><i class="sw sw-burning"></i>burning cell</span>
@@ -94,8 +83,24 @@
             <span><i class="sw" style="border:2px dashed #e040fb;background:none"></i>investigated, no fire (false priority)</span>
             <span class="dim">whole-run summary; timing not recorded</span></div>
         </div>
-        <div id="banner"></div>
-        <div id="maps"></div>
+        <div id="jumps" class="panel jumps"></div>
+        <details id="explain" class="panel explain" open>
+          <summary>What am I looking at?</summary>
+          <div class="ex-grid">
+            <p><b>The task.</b> One UAV flies a 1 mile × 1 mile area (a 10 × 10 grid) and has to find a wildfire it was not told about.
+              The fire is simulated; the UAV sees the world only through a camera whose images are fed to a neural network.</p>
+            <p><b>Three arms, same scenario.</b> <b>Baseline</b> flies a fixed coverage patrol with no detector.
+              <b>Model A</b> is a smoke detector trained on synthetic images; <b>Model B</b> is trained on real (Boreal) images.
+              Both use the same reactive rule: when the detector reports smoke, fly to that cell and investigate before resuming the patrol.</p>
+            <p><b>How to read it.</b> Orange/grey cells are the <i>true fire</i>, which the UAV cannot see directly (hide it with “UAV’s view”).
+              Blue cells are what the UAV has flown over. Green and red circles are detector observations, coloured by comparing them with the true fire <i>after the fact</i> (the UAV itself cannot tell them apart; “UAV’s view” turns them neutral); cyan and magenta boxes are the cells it was sent to investigate.
+              Press <b>Play</b>, or drag the slider; all panels share one clock.</p>
+            <p class="caveat"><b>Limits.</b> Single UAV only. The policy is reactive and detection-triggered; there is no probability map.
+              8 scenarios on 4 ignition cells: results are descriptive, not statistical claims.
+              Model A is tested on the same synthetic imagery style it was trained on; Model B is not. Smoke is a flat billboard, not a volume.</p>
+          </div>
+        </details>
+
         <div id="summary"></div>
         <div id="charts"></div>
         <div id="dets" class="panel"></div>
