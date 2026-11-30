@@ -35,25 +35,49 @@ function ingestTrails(state, N) {
   }
 }
 
+// A moving UAV: glow, numbered marker, heading arrow and a label tag that travels with it (flipped to stay on the canvas).
+function drawUav(x, y, hdg, num, name, sub, color, faded) {
+  const W = cv.width;
+  g.save(); g.globalAlpha = faded ? 0.4 : 1;
+  if (hdg != null) {
+    const a = (hdg * Math.PI) / 180, ux = Math.sin(a), uy = -Math.cos(a), px = -uy, py = ux;
+    g.fillStyle = color; g.beginPath();
+    g.moveTo(x + ux * 34, y + uy * 34); g.lineTo(x + ux * 16 + px * 9, y + uy * 16 + py * 9); g.lineTo(x + ux * 16 - px * 9, y + uy * 16 - py * 9); g.closePath(); g.fill();
+  }
+  g.shadowColor = color; g.shadowBlur = faded ? 0 : 22;
+  g.fillStyle = color; g.strokeStyle = "#000"; g.lineWidth = 3;
+  g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.stroke(); g.shadowBlur = 0;
+  g.fillStyle = "#000"; g.font = "bold 17px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(num), x, y + 1);
+  g.font = "bold 18px sans-serif"; const w1 = g.measureText(name).width;
+  g.font = "16px ui-monospace,monospace"; const w2 = sub ? g.measureText(sub).width : 0;
+  const bw = w1 + (sub ? w2 + 14 : 0) + 18, bh = 30, right = x + 24 + bw < W - 4;
+  const bx = right ? x + 24 : x - 24 - bw, by = Math.min(Math.max(y - bh - 12, 4), W - bh - 4);
+  g.fillStyle = "rgba(0,0,0,.85)"; g.strokeStyle = color; g.lineWidth = 2;
+  g.beginPath(); g.roundRect ? g.roundRect(bx, by, bw, bh, 6) : g.rect(bx, by, bw, bh); g.fill(); g.stroke();
+  g.textAlign = "left"; g.fillStyle = color; g.font = "bold 18px sans-serif"; g.fillText(name, bx + 9, by + bh / 2 + 1);
+  if (sub) { g.fillStyle = "#fff"; g.font = "16px ui-monospace,monospace"; g.fillText(sub, bx + 9 + w1 + 14, by + bh / 2 + 1); }
+  g.restore();
+}
+
 function draw(state) {
   const w = state.world || {}, N = w.N || META.N, S = cv.width / N;
-  g.fillStyle = "#05080c"; g.fillRect(0, 0, cv.width, cv.height);
+  g.fillStyle = "#000"; g.fillRect(0, 0, cv.width, cv.height);
   const vis = bitmapToSet(w.vis, N);
-  for (const u of META.uavs) {                                       // region tint
-    g.fillStyle = u.color + "1c";
+  for (const u of META.uavs) {                                       // region tint (faint)
+    g.fillStyle = u.color + "12";
     for (const [i, j] of u.cells) g.fillRect(i * S, (N - 1 - j) * S, S, S);
   }
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = i * S, y = (N - 1 - j) * S;
-    if (vis.has(i + "," + j)) { g.fillStyle = "rgba(70,130,200,0.45)"; g.fillRect(x, y, S, S); }
+    if (vis.has(i + "," + j)) { g.fillStyle = "rgba(255,255,255,0.13)"; g.fillRect(x, y, S, S); }
     const f = fireAt(w.fire, N, i, j);
-    if (f === 1) { g.fillStyle = "rgba(255,87,34,0.85)"; g.fillRect(x, y, S, S); }
-    else if (f === 2) { g.fillStyle = "rgba(90,97,105,0.65)"; g.fillRect(x, y, S, S); }
+    if (f === 1) { g.fillStyle = "rgba(255,87,34,0.88)"; g.fillRect(x, y, S, S); }
+    else if (f === 2) { g.fillStyle = "rgba(110,62,40,0.8)"; g.fillRect(x, y, S, S); }
   }
   g.strokeStyle = "rgba(255,255,255,0.08)"; g.lineWidth = 1;
   for (let k = 0; k <= N; k++) { g.beginPath(); g.moveTo(k * S, 0); g.lineTo(k * S, cv.height); g.stroke(); g.beginPath(); g.moveTo(0, k * S); g.lineTo(cv.width, k * S); g.stroke(); }
-  // region borders: draw each owned cell's outer edges in the drone's colour
-  g.lineWidth = 3; g.setLineDash([9, 6]);
+  // region borders: each owned cell's outer edges in the drone's colour, thin and dashed so the UAVs stay the focus
+  g.lineWidth = 2; g.setLineDash([8, 7]); g.globalAlpha = 0.55;
   for (const u of META.uavs) {
     const own = new Set(u.cells.map((c) => c[0] + "," + c[1]));
     g.strokeStyle = u.color; g.beginPath();
@@ -66,28 +90,31 @@ function draw(state) {
     }
     g.stroke();
   }
-  g.setLineDash([]);
+  g.setLineDash([]); g.globalAlpha = 1;
   const col = (sid) => (META.uavs.find((u) => String(u.sys) === String(sid)) || { color: "#fff" }).color;
-  for (const [sid, t] of trails) {                                   // trajectories
+  for (const [sid, t] of trails) {                                   // trajectories: recent part bright, older part faded
     if (t.length < 2) continue;
-    g.strokeStyle = col(sid); g.globalAlpha = 0.8; g.lineWidth = 2; g.beginPath();
-    t.forEach((p, k) => (k ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.stroke(); g.globalAlpha = 1;
+    g.strokeStyle = col(sid); g.lineWidth = 3; g.lineJoin = g.lineCap = "round";
+    const recent = Math.max(1, t.length - 60);
+    g.globalAlpha = 0.25; g.beginPath(); for (let k = 0; k <= recent; k++) (k ? g.lineTo(t[k][0], t[k][1]) : g.moveTo(t[k][0], t[k][1])); g.stroke();
+    g.globalAlpha = 0.9; g.beginPath(); for (let k = recent; k < t.length; k++) (k > recent ? g.lineTo(t[k][0], t[k][1]) : g.moveTo(t[k][0], t[k][1])); g.stroke();
+    g.globalAlpha = 1;
   }
-  for (const [sid, a] of Object.entries(state.agents || {})) {       // the cell each UAV is currently flying to (its own claim)
+  for (const [sid, a] of Object.entries(state.agents || {})) {       // the cell each UAV is flying to (its own claim), linked to the UAV
     if (!a.claim || a.stale) continue;
-    g.strokeStyle = col(sid); g.lineWidth = 3; g.strokeRect(a.claim[0] * S + 4, (N - 1 - a.claim[1]) * S + 4, S - 8, S - 8);
+    const cx = a.claim[0] * S, cy = (N - 1 - a.claim[1]) * S;
+    g.strokeStyle = col(sid); g.lineWidth = 3; g.strokeRect(cx + 5, cy + 5, S - 10, S - 10);
+    if (a.lat != null && a.lon != null) {
+      const [x, y] = toPx(a.lat, a.lon, N);
+      g.setLineDash([4, 6]); g.lineWidth = 2; g.globalAlpha = 0.8; g.beginPath(); g.moveTo(x, y); g.lineTo(cx + S / 2, cy + S / 2); g.stroke(); g.setLineDash([]); g.globalAlpha = 1;
+    }
   }
   for (const [sid, a] of Object.entries(state.agents || {})) {       // UAVs at their reported lat/lon
     if (a.lat == null || a.lon == null) continue;
     const u = META.uavs.find((q) => String(q.sys) === String(sid)); if (!u) continue;
     const [x, y] = toPx(a.lat, a.lon, N);
-    g.globalAlpha = a.stale ? 0.4 : 1;
-    g.fillStyle = u.color; g.strokeStyle = "#05080c"; g.lineWidth = 3;
-    g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.stroke();
-    if (a.hdg != null) { const r = ((a.hdg - 90) * Math.PI) / 180; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(r) * 28, y + Math.sin(r) * 28); g.strokeStyle = u.color; g.lineWidth = 3; g.stroke(); }
-    g.fillStyle = "#05080c"; g.font = "bold 16px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(u.n), x, y + 1);
-    g.fillStyle = "#fff"; g.font = "bold 13px sans-serif"; g.fillText(u.label, x, y - 25);
-    g.globalAlpha = 1;
+    const spd = a.vx != null && a.vy != null ? Math.hypot(a.vx, a.vy).toFixed(1) + " m/s" : "";
+    drawUav(x, y, a.hdg, u.n, u.label, [a.alt != null ? a.alt.toFixed(0) + " m" : "", spd].filter(Boolean).join(" · "), u.color, a.stale);
   }
 }
 
@@ -100,27 +127,29 @@ function render(state) {
   conn.className = "badge " + (live === META.uavs.length && !state.ended ? "badge-ok" : "badge-bad");
   const t = w.t != null ? w.t : null;
   el("stats").innerHTML = [
-    ["Elapsed sim time", t == null ? "—" : Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0")],
+    ["Sim time", t == null ? "—" : Math.floor(t / 60) + ":" + String(Math.floor(t % 60)).padStart(2, "0")],
     ["Coverage", w.visited_frac != null ? (100 * w.visited_frac).toFixed(0) + "%" : "—"],
-    ["Cells visited", w.visited_frac != null ? Math.round(w.visited_frac * N * N) + " / " + N * N : "—"],
-    ["Burning / burnt", (w.burning_cnt ?? "—") + " / " + (w.burnt_cnt ?? "—")],
+    ["Fire: burning / burnt", (w.burning_cnt ?? "—") + " / " + (w.burnt_cnt ?? "—")],
   ].map(([k, v]) => `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("");
   let st = "";
-  if (!state.fog_connected && !state.ended) st = live ? "Waiting for the ground station (fog)…" : "Starting up: ArduPilot SITL instances are booting and the UAVs are connecting. This takes about two minutes.";
-  else if (t !== null && t < 1 && !state.ended && w.burning_cnt === 0) st = "Ground station is waiting for all four UAVs to reach flying altitude before it starts the clock and the fire.";
+  if (!state.fog_connected && !state.ended) st = live ? "Waiting for the ground station…" : "Starting up: SITL is booting and the UAVs are connecting (about 2 min).";
+  else if (t !== null && t < 1 && !state.ended && w.burning_cnt === 0) st = "Waiting for all four UAVs to reach altitude; then the clock and the fire start.";
   el("status").className = "status" + (st ? " bad" : ""); el("status").textContent = st;
   el("fleet").innerHTML = META.uavs.map((u) => {
     const a = agents[u.sys] || {}, own = u.cells.filter((c) => vis.has(c[0] + "," + c[1])).length;
-    const spd = a.vx != null && a.vy != null ? Math.hypot(a.vx, a.vy).toFixed(1) + " m/s" : "—";
-    return `<div class="uav${a.stale ? " stale" : ""}"><span class="dot" style="background:${u.color}"></span><div><div class="name">${esc(u.label)} <span style="color:${u.color}">●</span> <span class="kv">${esc(u.region)}</span></div>
-      <div class="kv">${a.lat != null ? "SITL position " + a.lat.toFixed(5) + ", " + a.lon.toFixed(5) : "not yet connected"} · alt ${a.alt != null ? a.alt.toFixed(0) + " m" : "—"} · ${spd} · mode ${esc(a.mode ?? "—")}</div>
-      <div class="kv">region cells visited (by any UAV) ${own} / ${u.cells.length} · MAVLink sysid ${u.sys} · last packet ${a.age_s != null ? a.age_s + " s ago" : "—"}</div></div></div>`;
+    const spd = a.vx != null && a.vy != null ? Math.hypot(a.vx, a.vy).toFixed(1) : "—";
+    const where = a.lat != null ? "SITL position " + a.lat.toFixed(5) + ", " + a.lon.toFixed(5) : "not yet connected";
+    return `<div class="uav${a.stale ? " stale" : ""}" title="${esc(where)} · MAVLink sysid ${u.sys} · last packet ${a.age_s != null ? a.age_s + " s ago" : "—"}">
+      <span class="badge-n" style="background:${u.color}">${u.n}</span>
+      <div class="name" style="color:${u.color}">${esc(u.label)}<small>${esc(u.region)}</small></div>
+      <div class="nums"><div><b>${a.alt != null ? a.alt.toFixed(0) : "—"}</b><span>m alt</span></div><div><b>${spd}</b><span>m/s</span></div><div><b>${own}/${u.cells.length}</b><span>region</span></div></div>
+      <div class="kv">${a.lat != null ? "mode " + esc(a.mode ?? "—") : "not yet connected"}</div></div>`;
   }).join("");
   const dets = state.detections || [];
   el("dets").innerHTML = dets.length
     ? "<b>Reported by the running system:</b><br>" + dets.slice(-8).reverse().map((d) => `UAV ${esc(d.sys)} · cell (${d.i},${d.j}) · ${esc(d.cls)} ${Number(d.conf).toFixed(2)}`).join("<br>")
-    : (META.perception ? "No detections received yet." : "None. This demonstration runs <b>no smoke detector</b> (no neural network), so nothing is shown here; a detection would appear only if the system produced one.");
-  el("truth").innerHTML = META.truth.map((t) => `<p style="margin:0 0 6px"><b>${esc(t[0])}</b> ${esc(t[1])}</p>`).join("");
+    : (META.perception ? "None received yet." : "Detector <b>off</b> in this demo, so none are shown.");
+  el("truth").innerHTML = META.truth.map((t) => `<p><b>${esc(t[0])}</b> ${esc(t[1])}</p>`).join("");
 }
 
 async function tick() {
@@ -137,6 +166,6 @@ async function tick() {
     const h = await (await fetch("/api/trails", { cache: "no-store" })).json();
     for (const [sid, pts] of Object.entries(h)) trails.set(sid, pts.map((q) => toPx(q[1], q[2])));
   } catch (e) { /* no history: the trail simply starts now */ }
-  if (META.banner) { el("banner").innerHTML = esc(META.banner[0]) + " <span>" + esc(META.banner[1]) + "</span>"; }
+  if (META.banner) { el("banner").title = META.banner.join(" "); el("caveat").textContent = META.banner[1] + " Fire is simulated; no performance claim."; }
   setInterval(tick, 250); tick();
 })();

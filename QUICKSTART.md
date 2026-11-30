@@ -15,7 +15,7 @@ The `--branch` matters: the demo is not on `main`. (If `git clone` is not possib
 ## What you should see
 
 * Left: a 10 x 10 grid map for **Baseline**, **Model A** and **Model B** side by side, all on one clock.
-* Blue cells and a white dot with a trail: where the UAV has flown. Orange cells: the actual fire (ground truth).
+* Yellow marker with a label (altitude, speed) and a yellow trail: the UAV. Light-grey cells: where it has flown. Orange cells: the actual fire (ground truth).
 * Green/red circles: smoke detections (green = fire really was nearby, red = false alarm). Dashed boxes: cells the
   UAV was sent to investigate.
 * Below the maps: a table of the recorded results. Legend and plain-language explanation are on the page.
@@ -24,8 +24,8 @@ The `--branch` matters: the demo is not on `main`. (If `git clone` is not possib
 
 1. Press **Play** (or the space bar). Set the speed to 30x. Drag the slider to move through the 600 s run.
 2. Choose another **Scenario** from the drop-down. Try 2001 or 2004.
-3. Click **UAV's view (hide truth)** to hide the fire, leaving only what the UAV could know.
-4. Click the **Jump to** buttons to go to each arm's first true detection.
+3. Click **UAV's view** to hide the fire, leaving only what the UAV could know.
+4. Click a marker on the timeline (or a key-moment button under the legend) to jump to each arm's first true detection.
 
 ## Stop, restart, reset
 

@@ -33,22 +33,22 @@ python3 dashboard/replay_export.py --pilot final --out replay_final_standalone.h
 1. **Experiment**: pick *FINAL held-out evaluation* (default). Pilot sets are kept for the record and are flagged.
 2. **Scenario**: pick one of the 8 scenarios (2001, 2002, 2004, 2005, 2006, 2012, 2014, 2015). Every arm in a scenario
    starts from the same ignition cell.
-3. **Compare arms** (default tab): baseline, Model A and Model B side by side on **one shared clock**; choose which
+3. **Compare** (default tab): baseline, Model A and Model B side by side on **one shared clock**; choose which
    seed of A and B to show. **Single run** shows one arm with its detection list.
 4. **Play / Pause**, **Restart**, speed 1x to 120x, the timeline slider, Space (play/pause), left/right arrows (5 s), Home.
-   The *Jump to* buttons go to each arm's first true detection and the moment the UAV reached the ignition cell.
-5. **UAV's view (hide truth)** hides the fire ground truth so only what the UAV has covered and detected remains;
-   **Show everything** restores it. Individual layers have checkboxes.
+   Markers on the timeline (and the key-moment buttons under the legend) jump to each arm's first true detection and the moment the UAV reached the ignition cell.
+5. **UAV's view** hides the fire ground truth so only what the UAV has covered and detected remains;
+   **Show all** restores it. Individual layers have checkboxes.
 
-Suggested story for a visitor: scenario 2001 or 2004, *Compare arms*, press Play at 30x, then jump to "first true
+Suggested story for a visitor: scenario 2001 or 2004, *Compare*, press Play at 30x, then jump to "1st true
 detection" for each arm and read the table below the maps.
 
 ## What is on screen
 
 | Layer | Source file | Meaning |
 |---|---|---|
-| Orange / grey cells, yellow outline | `fire_cells_*.csv` | **Fire ground truth** (burning / burnt out / ignition cell). Not visible to the UAV. |
-| Blue cells, white dot + trail | `fog_cells_*.csv`, `sitl_work/mav.tlog` | **UAV coverage and position** (1 Hz real MAVLink samples, no interpolation). |
+| Orange / brown cells, white outline | `fire_cells_*.csv` | **Fire ground truth** (burning / burnt out / ignition cell). Not visible to the UAV. |
+| Light-grey cells, labelled yellow marker + yellow trail | `fog_cells_*.csv`, `sitl_work/mav.tlog` | **UAV coverage and position** (1 Hz real MAVLink samples, no interpolation). |
 | Green / red circles | `detections_*.csv` | **Detector observations** scored at ingest: green = fire within 1 cell at that moment, red = false positive. |
 | Cyan / magenta dashed boxes | `agent_A.log` | **Reactive priority decisions**: cells the UAV was sent to investigate. Cyan = fire nearby (judged in hindsight), magenta = no fire (false-priority diversion). |
 
