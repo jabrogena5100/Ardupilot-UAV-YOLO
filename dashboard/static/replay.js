@@ -6,7 +6,7 @@
 const ARM_COLOR = { baseline: "#9aa7b4", A: "#4a9eff", B: "#c77dff" };
 const $ = (id) => document.getElementById(id);
 const famOf = (arm) => (arm === "baseline" ? "baseline" : arm && arm[0] === "A" ? "A" : arm && arm[0] === "B" ? "B" : "?");
-const FAM_TITLE = { baseline: "Baseline: patrol, no detector", A: "Model A: trained on synthetic images", B: "Model B: trained on real images" };
+const FAM_TITLE = { baseline: "Baseline · no detector", A: "Model A · synthetic-trained", B: "Model B · real-trained" };
 
 const S = {
   list: null, mode: "compare", dataset: "final", scenario: null, seedA: "A0", seedB: "B2s0", arm: "baseline",
@@ -78,23 +78,23 @@ function renderList() {
   const arms = ["baseline", ...seedsA, ...seedsB].filter((a) => findRun(ds, S.scenario, a));
   if (!arms.includes(S.arm)) S.arm = arms[0] || null;
   const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
-  let h = `<h3>1 · Experiment</h3>
-    <select id="sel-ds" aria-label="experiment set" title="${esc(L.pilots[ds].note)}">${Object.keys(L.pilots).map((p) => opt(p, ds, L.pilots[p].label)).join("")}</select>`;
-  if (ds !== "final") h += `<div class="hint warn">Pilot data (n = 1), not part of the final results.</div>`;
-  h += `<h3>2 · Scenario</h3>
-    <select id="sel-scn" aria-label="scenario" title="Same ignition cell and fire configuration for every arm (matched).">${scns.map((s) => opt(s, S.scenario, "scenario " + s)).join("")}</select>`;
+  // one compact row of pickers (no sidebar), so the maps get the full width
+  const pick = (lab, inner, tip) => `<label class="pick"${tip ? ` title="${esc(tip)}"` : ""}><span>${lab}</span>${inner}</label>`;
+  let h = pick("Experiment", `<select id="sel-ds" aria-label="experiment set">${Object.keys(L.pilots).map((p) => opt(p, ds, L.pilots[p].label)).join("")}</select>`, L.pilots[ds].note);
+  h += pick("Scenario", `<select id="sel-scn" aria-label="scenario">${scns.map((s) => opt(s, S.scenario, s)).join("")}</select>`, "Same ignition cell and fire configuration for every arm (matched).");
   if (S.mode === "compare") {
-    h += `<h3>3 · Detector seeds</h3>
-      <label class="sel-l">Model A seed <select id="sel-a">${seedsA.map((a) => opt(a, S.seedA, "seed " + a.slice(1))).join("")}</select></label>
-      <label class="sel-l">Model B seed <select id="sel-b">${seedsB.map((a) => opt(a, S.seedB, "seed " + a.slice(-1))).join("")}</select></label>
-      <div class="hint">Each seed is a separately trained detector; the report uses all three.</div>`;
+    const tip = "Each seed is a separately trained detector; the report uses all three.";
+    h += pick("Model A seed", `<select id="sel-a">${seedsA.map((a) => opt(a, S.seedA, a.slice(1))).join("")}</select>`, tip);
+    h += pick("Model B seed", `<select id="sel-b">${seedsB.map((a) => opt(a, S.seedB, a.slice(-1))).join("")}</select>`, tip);
   } else {
-    h += `<h3>3 · Arm</h3><select id="sel-arm" aria-label="arm">${arms.map((a) => opt(a, S.arm, L.arm_label[a] || a)).join("")}</select>`;
+    h += pick("Arm", `<select id="sel-arm" aria-label="arm">${arms.map((a) => opt(a, S.arm, L.arm_label[a] || a)).join("")}</select>`);
   }
+  if (ds !== "final") h += `<span class="hint warn">Pilot data (n = 1), not part of the final results.</span>`;
   const bad = runsOf(ds).filter((r) => r.status !== "completed"), planned = L.planned.filter((q) => q.pilot === ds);
   if (bad.length || planned.length) {
-    h += `<h3>Not available</h3>` + bad.map((r) => `<div class="run gone">${esc(L.arm_label[r.arm] || r.tag)} · ${esc(r.scenario)}<span class="tag bad">partial</span><span class="sub">${esc(r.why || "")}</span></div>`).join("") +
-      planned.map((q) => `<div class="run gone">${esc(q.label)} · ${esc(q.scenario)}<span class="tag warn">pending</span><span class="sub">in matrix, no data exists</span></div>`).join("");
+    const tip = [...bad.map((r) => `${L.arm_label[r.arm] || r.tag} · ${r.scenario}: partial (${r.why || ""})`),
+                 ...planned.map((q) => `${q.label} · ${q.scenario}: pending, no data exists`)].join("\n");
+    h += `<span class="tag warn" title="${esc(tip)}">${bad.length + planned.length} run(s) not available</span>`;
   }
   el.innerHTML = h;
   const on = (id, fn) => { const e = $(id); if (e) e.onchange = fn; };

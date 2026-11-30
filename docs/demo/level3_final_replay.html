@@ -380,26 +380,16 @@ button, select { font: inherit; }
 .controls button.primary { min-width: 74px; }
 input[type=checkbox] { accent-color: var(--accent); }
 
-/* ---- layout ---- */
-.layout { display: grid; grid-template-columns: 260px 1fr; gap: var(--pad); padding: var(--pad); align-items: start; }
-@media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+/* ---- layout: one column; pickers are a compact row, maps get the full width ---- */
+.layout { padding: var(--pad); }
 #stage { min-width: 0; display: flex; flex-direction: column; gap: var(--pad); }
-
-/* ---- sidebar ---- */
-#runlist { position: sticky; top: var(--pad); max-height: calc(100vh - 2 * var(--pad)); overflow: auto; padding: 12px; }
-#runlist h3 { margin: 14px 0 6px; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: var(--accent); }
-#runlist h3:first-child { margin-top: 0; }
-#runlist select { width: 100%; background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
-#runlist select:focus { outline: 1px solid var(--accent); }
-#runlist .hint { font-size: 11px; color: var(--ink-dim); margin-top: 6px; line-height: 1.35; }
-#runlist .hint.warn { color: var(--warn); }
-#runlist .sel-l { display: block; font-size: 12px; color: var(--ink-dim); margin-top: 8px; }
-#runlist .sel-l select { margin-top: 3px; }
-.run { display: block; width: 100%; text-align: left; background: none; color: var(--ink); border: 1px solid transparent; border-radius: 6px; padding: 5px 8px; }
-.run .sub { display: block; font-size: 11px; color: var(--ink-dim); }
-.run.gone { color: var(--ink-dim); border: 1px dashed var(--line); margin-top: 4px; }
-.tag { font-size: 10px; padding: 1px 6px; border-radius: 999px; margin-left: 6px; text-transform: uppercase; }
-.tag.bad { background: rgba(244,86,74,.15); color: var(--bad); }
+.picker { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+.pick { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; font-weight: 600; }
+.pick select { background: var(--panel-2); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 13px;
+  text-transform: none; letter-spacing: 0; font-weight: 400; max-width: 100%; cursor: pointer; }
+.pick select:hover, .pick select:focus { border-color: var(--accent); outline: none; }
+.picker .hint { font-size: 12px; } .picker .hint.warn { color: var(--warn); }
+.tag { font-size: 10px; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; cursor: help; }
 .tag.warn { background: rgba(255,176,32,.15); color: var(--warn); }
 
 /* ---- transport (sticky) ---- */
@@ -430,9 +420,12 @@ input[type=checkbox] { accent-color: var(--accent); }
 /* ---- banner, maps ---- */
 .banner { padding: 0 2px; font-size: 13px; color: var(--ink-dim); }
 .banner b { color: var(--ink); }
-#maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--pad); }
-.mapbox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; }
-.mapbox h2 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
+#maps { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--pad); }
+/* map side = the smaller of the column width and what is left of the window under the header, pickers and playback bar */
+#maps { --mapmax: max(260px, calc(100vh - 405px)); }
+.mapbox { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; align-items: center; }
+.mapbox > * { width: 100%; max-width: var(--mapmax); }
+.mapbox h2 { margin: 0 0 8px; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mapbox canvas { width: 100%; aspect-ratio: 1; display: block; background: #000; border: 1px solid var(--line); border-radius: 4px; }
 .mapbox .nodata { aspect-ratio: 1; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px;
   border: 1px dashed var(--bad); border-radius: 6px; color: var(--ink-dim); font-size: 13px; }
@@ -522,9 +515,9 @@ td.cap { color: var(--warn); } td.cap sup { font-size: 9px; margin-left: 3px; }
     </header>
 
     <div class="layout">
-      <aside id="runlist" class="panel"></aside>
 
       <section id="stage">
+        <div id="runlist" class="picker"></div>
         <div id="transport" class="transport">
           <div class="controls">
             <button id="restart" title="Back to t = 0 and play (Home)">⟲</button>
@@ -598,7 +591,7 @@ td.cap { color: var(--warn); } td.cap sup { font-size: 9px; margin-left: 3px; }
 const ARM_COLOR = { baseline: "#9aa7b4", A: "#4a9eff", B: "#c77dff" };
 const $ = (id) => document.getElementById(id);
 const famOf = (arm) => (arm === "baseline" ? "baseline" : arm && arm[0] === "A" ? "A" : arm && arm[0] === "B" ? "B" : "?");
-const FAM_TITLE = { baseline: "Baseline: patrol, no detector", A: "Model A: trained on synthetic images", B: "Model B: trained on real images" };
+const FAM_TITLE = { baseline: "Baseline · no detector", A: "Model A · synthetic-trained", B: "Model B · real-trained" };
 
 const S = {
   list: null, mode: "compare", dataset: "final", scenario: null, seedA: "A0", seedB: "B2s0", arm: "baseline",
@@ -670,23 +663,23 @@ function renderList() {
   const arms = ["baseline", ...seedsA, ...seedsB].filter((a) => findRun(ds, S.scenario, a));
   if (!arms.includes(S.arm)) S.arm = arms[0] || null;
   const opt = (v, cur, label) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(label)}</option>`;
-  let h = `<h3>1 · Experiment</h3>
-    <select id="sel-ds" aria-label="experiment set" title="${esc(L.pilots[ds].note)}">${Object.keys(L.pilots).map((p) => opt(p, ds, L.pilots[p].label)).join("")}</select>`;
-  if (ds !== "final") h += `<div class="hint warn">Pilot data (n = 1), not part of the final results.</div>`;
-  h += `<h3>2 · Scenario</h3>
-    <select id="sel-scn" aria-label="scenario" title="Same ignition cell and fire configuration for every arm (matched).">${scns.map((s) => opt(s, S.scenario, "scenario " + s)).join("")}</select>`;
+  // one compact row of pickers (no sidebar), so the maps get the full width
+  const pick = (lab, inner, tip) => `<label class="pick"${tip ? ` title="${esc(tip)}"` : ""}><span>${lab}</span>${inner}</label>`;
+  let h = pick("Experiment", `<select id="sel-ds" aria-label="experiment set">${Object.keys(L.pilots).map((p) => opt(p, ds, L.pilots[p].label)).join("")}</select>`, L.pilots[ds].note);
+  h += pick("Scenario", `<select id="sel-scn" aria-label="scenario">${scns.map((s) => opt(s, S.scenario, s)).join("")}</select>`, "Same ignition cell and fire configuration for every arm (matched).");
   if (S.mode === "compare") {
-    h += `<h3>3 · Detector seeds</h3>
-      <label class="sel-l">Model A seed <select id="sel-a">${seedsA.map((a) => opt(a, S.seedA, "seed " + a.slice(1))).join("")}</select></label>
-      <label class="sel-l">Model B seed <select id="sel-b">${seedsB.map((a) => opt(a, S.seedB, "seed " + a.slice(-1))).join("")}</select></label>
-      <div class="hint">Each seed is a separately trained detector; the report uses all three.</div>`;
+    const tip = "Each seed is a separately trained detector; the report uses all three.";
+    h += pick("Model A seed", `<select id="sel-a">${seedsA.map((a) => opt(a, S.seedA, a.slice(1))).join("")}</select>`, tip);
+    h += pick("Model B seed", `<select id="sel-b">${seedsB.map((a) => opt(a, S.seedB, a.slice(-1))).join("")}</select>`, tip);
   } else {
-    h += `<h3>3 · Arm</h3><select id="sel-arm" aria-label="arm">${arms.map((a) => opt(a, S.arm, L.arm_label[a] || a)).join("")}</select>`;
+    h += pick("Arm", `<select id="sel-arm" aria-label="arm">${arms.map((a) => opt(a, S.arm, L.arm_label[a] || a)).join("")}</select>`);
   }
+  if (ds !== "final") h += `<span class="hint warn">Pilot data (n = 1), not part of the final results.</span>`;
   const bad = runsOf(ds).filter((r) => r.status !== "completed"), planned = L.planned.filter((q) => q.pilot === ds);
   if (bad.length || planned.length) {
-    h += `<h3>Not available</h3>` + bad.map((r) => `<div class="run gone">${esc(L.arm_label[r.arm] || r.tag)} · ${esc(r.scenario)}<span class="tag bad">partial</span><span class="sub">${esc(r.why || "")}</span></div>`).join("") +
-      planned.map((q) => `<div class="run gone">${esc(q.label)} · ${esc(q.scenario)}<span class="tag warn">pending</span><span class="sub">in matrix, no data exists</span></div>`).join("");
+    const tip = [...bad.map((r) => `${L.arm_label[r.arm] || r.tag} · ${r.scenario}: partial (${r.why || ""})`),
+                 ...planned.map((q) => `${q.label} · ${q.scenario}: pending, no data exists`)].join("\n");
+    h += `<span class="tag warn" title="${esc(tip)}">${bad.length + planned.length} run(s) not available</span>`;
   }
   el.innerHTML = h;
   const on = (id, fn) => { const e = $(id); if (e) e.onchange = fn; };

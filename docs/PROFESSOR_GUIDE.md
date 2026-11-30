@@ -405,7 +405,7 @@ hardware for all arms. The replay needs about 50 MB.
 3. Press **Play** at 30x: the yellow clock counts up, grey visited cells appear, the labelled yellow UAV marker moves with its trail, orange fire cells appear.
 4. Drag the slider to the end: green/red circles with numbers appear on the Model A and B maps (none on the baseline); the table below lists all three arms.
 5. Click **UAV's view**: the orange/brown cells disappear and "fire (truth)" is unticked. Click **Show all**: they return.
-6. Choose scenario 2004 from the drop-down; click a marker on the timeline (the clock jumps). Click **Single run**, then **Restart** (clock back to 0).
+6. Choose scenario 2004 from the drop-down; click a marker on the timeline (the clock jumps). Click **Single run**, then the restart button **⟲** (clock back to 0).
 7. Ctrl+C in the terminal: the server stops.
 
 ## 8b. Four-UAV demonstration (optional; separate from the research)
