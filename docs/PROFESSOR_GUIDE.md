@@ -148,7 +148,7 @@ Then open **http://localhost:8081** (the script tries to open it for you). The t
 * **What appears:** a 10 x 10 grid map per arm (Baseline, Model A, Model B) side by side on one clock, a time slider,
   Play/Restart, a scenario drop-down, layer checkboxes and, below, a table of recorded results.
 * **Start / use:** press **Play** (or Space), set speed 30x, drag the slider; pick another scenario (try 2001 or 2004); press
-  **UAV's view (hide truth)** to hide the fire; the **Jump to** buttons go to each arm's first true detection.
+  **UAV's view** to hide the fire; the markers on the timeline go to each arm's first true detection.
 * **Stop:** press **Ctrl+C** in the terminal (tested: it exits cleanly, code 0, and leaves no process behind).
 * **Reset:** press **Restart** on the page, or reload the page. A replay has no state, nothing to clean up.
 * **Options:** `--port 9000` (another port), `--host 0.0.0.0` (reachable from outside a VM), `--no-browser`,
@@ -169,9 +169,9 @@ There are two pages. The **replay** (port 8081) is for looking at finished runs.
 
 | What you see | Colour / shape (replay) | What it is | Who knows it |
 |---|---|---|---|
-| UAV position and trajectory | white dot with a trail | Real MAVLink position samples (1 Hz) from the SITL log, no interpolation | UAV and ground station |
-| Visited / unvisited cells | blue = visited, dark = not yet | Cells the UAV's footprint has covered | UAV and ground station |
-| Ground-truth fire | orange = burning, grey = burnt out, yellow outline = ignition cell | The fire simulator's true state (`wildfire_sim.py`, a 2-D cellular automaton) | **Ground station / evaluation only. The UAV never sees it.** |
+| UAV position and trajectory | yellow marker with a label (altitude, speed) and a yellow trail | Real MAVLink position samples (1 Hz) from the SITL log, no interpolation | UAV and ground station |
+| Visited / unvisited cells | light grey = visited, black = not yet | Cells the UAV's footprint has covered | UAV and ground station |
+| Ground-truth fire | orange = burning, brown = burnt out, white outline = ignition cell | The fire simulator's true state (`wildfire_sim.py`, a 2-D cellular automaton) | **Ground station / evaluation only. The UAV never sees it.** |
 | Smoke detections | green circle = scored true, red circle = false alarm | One YOLO detection mapped to a grid cell, then scored against truth at the moment it arrived | The UAV makes it; **the colour is judged by the ground station** |
 | AI-triggered investigation targets | dashed boxes: cyan = fire was near, magenta = no fire there | Cells the planner sent the UAV to check after a detection | The UAV's decision; the cyan/magenta colouring is judged in hindsight by the ground station |
 | Metrics table | numbers under the maps | First true detection, first arrival at the ignition cell (capped at 600 s, shown as "at least 600 s"), coverage, true/false detection records, investigation time | Computed offline from the saved files |
@@ -182,7 +182,7 @@ the "fog" process (`fog_tracker.py`), which plays the role of the ground station
 detection when it arrives, writes the CSV results and feeds both dashboards. The camera image the UAV sees is rendered
 by a service inside fog from the burning cells, but the service returns only a JPEG and exposes no fire state. A config
 flag `fire_model.oracle_hazards` would give the UAV perfect fire knowledge; it is **off in every recorded run** (a test checks
-this) and fog prints a loud banner if it is turned on. "UAV's view (hide truth)" in the replay shows roughly what the UAV could know.
+this) and fog prints a loud banner if it is turned on. "UAV's view" in the replay shows roughly what the UAV could know.
 
 **Honest limits of what the page shows**
 
@@ -194,8 +194,8 @@ this) and fog prints a loud banner if it is turned on. "UAV's view (hide truth)"
   cellular automaton on a 10 x 10 grid (1 mile square).
 * **Reporting window = 0 to 600 s.** Playback, charts and the table use the window of the published analysis. One run (`l3-B2s0-2014`) also has
   9 detection records stamped 600.12 to 600.16 s (all scored true); they are kept in the data but not replayed, and the table shows the published window
-  totals (67 true / 28 false; the full log has 76 / 28). The page says so under the table and in "Data notes and caveats".
-* **In "UAV's view (hide truth)"** detections and investigation boxes turn neutral, because telling a true detection from a false one needs the hidden fire.
+  totals (67 true / 28 false; the full log has 76 / 28). The page says so under the table and in "Data notes".
+* **In "UAV's view"** detections and investigation boxes turn neutral, because telling a true detection from a false one needs the hidden fire.
 * **Investigation boxes are untimed** (the agent log carries no timestamps), so they summarise the whole run and are not placed on the timeline.
 * The fire clock runs on wall time in fog, so the realised fire differs slightly between arms of one scenario
   (`docs/experiments/level3_final.md` section 2a). 8 scenarios on 4 ignition cells: results are descriptive; no significance claims.
@@ -402,10 +402,10 @@ hardware for all arms. The replay needs about 50 MB.
 
 1. `python3 demo.py`; the page heading is "Autonomous Wildfire Monitoring — Experiment Replay" and a yellow "REPLAY OF SAVED RUNS - NOT LIVE" badge is visible.
 2. Three map panels (Baseline, Model A, Model B) with a dark grid. Press F12, Console tab: there should be no red errors.
-3. Press **Play** at 30x: the clock `t = ... s / 600` counts up, blue cells appear, a white dot with a trail moves, orange fire cells appear.
+3. Press **Play** at 30x: the yellow clock counts up, grey visited cells appear, the labelled yellow UAV marker moves with its trail, orange fire cells appear.
 4. Drag the slider to the end: green/red circles with numbers appear on the Model A and B maps (none on the baseline); the table below lists all three arms.
-5. Click **UAV's view (hide truth)**: the orange/grey cells disappear and "fire ground truth" is unticked. Click **Show everything**: they return.
-6. Choose scenario 2004 from the drop-down; click a **Jump to** button (the clock jumps). Click **Single run**, then **Restart** (clock back to 0).
+5. Click **UAV's view**: the orange/brown cells disappear and "fire (truth)" is unticked. Click **Show all**: they return.
+6. Choose scenario 2004 from the drop-down; click a marker on the timeline (the clock jumps). Click **Single run**, then **Restart** (clock back to 0).
 7. Ctrl+C in the terminal: the server stops.
 
 ## 8b. Four-UAV demonstration (optional; separate from the research)
@@ -427,9 +427,9 @@ python3 demo_multi.py --drones 4              # then open  http://localhost:8080
 * **Resources (measured on the 1.9 GB / 4 vCPU project VM):** about 1.25 GB in use while running, 40 MB of swap, so it fits, with little headroom; close other programs. On a 1-vCPU VM it is untested.
   Four SITL instances is the supported maximum here; if it is too heavy for your machine the lighter alternative is the single-UAV runs of section 5 or the replay.
 
-**What you see:** a red-amber banner "MULTI-UAV ARCHITECTURE DEMONSTRATION ...", the 10 x 10 map with four numbered, coloured UAVs (cyan 1, yellow 2, violet 3, green 4) and their trajectories,
-each UAV's assigned quadrant (dashed border in its colour), the cell each is flying to (solid square), visited cells (blue), the simulated fire spreading (orange burning, grey burnt),
-the elapsed simulation time and coverage percentage, a legend with each UAV's live telemetry, and a "what is real / what is illustrative" panel.
+**What you see:** a yellow "Architecture demo" tag in the title (hover for the full disclaimer, also printed under the map), the 10 x 10 map with four numbered, coloured UAVs (cyan 1, yellow 2, violet 3, green 4), each labelled with its altitude and speed, and their trajectories (recent part bright),
+each UAV's assigned quadrant (dashed border in its colour), the cell each is flying to (solid square, linked to the UAV by a dotted line), visited cells (light grey), the simulated fire spreading (orange burning, brown burnt),
+the elapsed simulation time and coverage percentage, a fleet panel with each UAV's live altitude, speed and mode, and a collapsed "What is real vs. simulated" panel.
 
 | Element | Source |
 |---|---|

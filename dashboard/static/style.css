@@ -4,12 +4,12 @@
    away from readable. */
 
 :root {
-  --bg: #0d1117;
-  --panel: #151b23;
-  --panel-2: #1c242e;
-  --line: #2b3540;
-  --ink: #e6edf3;
-  --ink-dim: #8b98a5;
+  --bg: #000000;
+  --panel: #0b0b0b;
+  --panel-2: #161616;
+  --line: #2a2a2a;
+  --ink: #f5f5f5;
+  --ink-dim: #9a9a9a;
 
   --visited: #2d6fb5;
   --traverse: #4a9eff;
@@ -19,6 +19,7 @@
   --drone: #35d07f;
   --bad: #f4564a;
   --warn: #ffb020;
+  --accent: #ffd400;     /* yellow: interactive controls and moving UAVs */
 
   --pad: 14px;
   --radius: 8px;

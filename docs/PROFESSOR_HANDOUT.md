@@ -14,7 +14,7 @@ python3 demo.py
 ```
 
 Open **http://localhost:8081** (it usually opens by itself). Press **Play**, set the speed to 30x, choose a scenario (try 2001 or 2004) and
-press **UAV's view (hide truth)** to hide the fire. Stop with **Ctrl+C**.
+press **UAV's view** to hide the fire. Stop with **Ctrl+C**.
 
 This is a **replay of saved runs**: three arms (baseline patrol, Model A trained on synthetic images, Model B trained on real images), one UAV,
 8 scenarios, 600 s each. It starts no simulator and runs no neural network. The page says so at the top.
