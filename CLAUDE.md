@@ -90,9 +90,8 @@ The harness reproduced Model B within tolerance and produced the first 2x2 (`doc
 - **MAP bit index is `i*N + j`** in fog, dashboard and `comms/schema.py`. Grep all three before changing it.
 - **FOG_STATE belief is sparse**: `[[i,j,p], ...]` above `BELIEF_FLOOR` (0.02). Check packet size against
   `MTU_WARN_BYTES` (`comms/gossip.py`) before adding fields; fragmentation fails silently.
-- **Perception scoring is a placeholder** (`planning/priority.py`: `max(confidence)` plus repeat bonus). The
-  replacement is a log-odds grid in `mapping/probability_map.py`, written *after* the eval matrix produces
-  sensitivity/specificity; swap `PriorityPlanner.score()`'s body only.
+- **Perception scoring:** V1 used the `max(confidence)` placeholder (`planning/priority.py` reactive mode, still the default).
+  V2 adds map mode (`perception.planner.mode: map`, `mapping/probability_map.py`), rates from `eval/v2_map_params.json`.
 - **`perception.from_config()` fails soft** to `NullPerception` with a loud warning. Zero detections in a run?
   Check that warning before blaming the detector.
 - **Run reproducibility:** `fog/run_log.py` writes `manifest.json` per run (weights path, size, mtime, `model_tag`).
@@ -104,7 +103,7 @@ The harness reproduced Model B within tolerance and produced the first 2x2 (`doc
 - Flight/ground side: `fog_tracker.py` + `fog/`, `swarm_agent.py`, `mission/`, `mapping/bitmap.py`, `planning/`,
   `comms/`, `dashboard/`, `wildfire_sim.py`, `launch_*.py`, `exp_swarm_*.yaml`.
 - ML side: `sim/camera.py`, `synthgen/`, `eval/` (`validate_dataset.py`, harness), `eval/runpod/` (archived one-off launchers), `models/`, `tests/`.
-- Still an empty stub (verify with `wc -l`): `mapping/probability_map.py`. `perception/detector.py`, `perception/frames.py`, `sim/frame_synth.py`, `sim/camera_service.py` exist (wiring only; `docs/experiments/perception_integration_v0.md`).
+- `mapping/probability_map.py` (V2 log-odds map) is no longer a stub. `perception/detector.py`, `perception/frames.py`, `sim/frame_synth.py`, `sim/camera_service.py` exist (wiring only; `docs/experiments/perception_integration_v0.md`).
 - Large local data (datasets, backups, POC outputs) is under gitignored `local_data/`; checkpoints (`*.pt`) are never committed.
 
 ## Autonomous Development and Compute Policy
@@ -113,10 +112,10 @@ Claude Sonnet is authorized to independently develop, test, train, evaluate, and
 monitoring system, including using paid RunPod resources.
 
 ### Compute Authorization
-- Total project RunPod budget available: $150.
-- Autonomous spending allowance: $100 cumulative.
-- Reserve remaining $50 for later experiments.
-- No individual experiment may exceed $20 estimated cost.
+- Total project RunPod budget available: $150 (V1). **Superseded 2026-11-30 by the V2 gate below.**
+- Autonomous spending allowance: $100 cumulative (V1).
+- Reserve remaining $50 for later experiments (V1).
+- No individual experiment may exceed $20 estimated cost (V1; V2: $40).
 - No more than one paid GPU pod at a time.
 - Check current rates before launching resources.
 - Record cumulative spending, including storage charges (ledger: `docs/project-status.md`).
@@ -166,6 +165,9 @@ autonomous budget; unresolved issues. Codex independently reviews experimental e
   versioned dataset (v2, post-hoc). Before launching paid resources, reconcile RunPod compute and storage charges
   against the $100 allowance. Ordinary authorized experiments need no further approval.
 - Gates are listed and cleared in `docs/project-status.md`; if silent, ask.
+- **V2 (owner, 2026-11-30):** work on branch `v2`, merge to `main` regularly, pushes authorized; report what each push contains.
+  Budget raised: per experiment $40, cumulative $140 billed, prepaid balance is the hard limit; any GPU type allowed. V1 artifacts
+  (`baseline-L1-3-v1`) stay frozen; V2 results go in new files. Plan: `docs/v2/V1_REVIEW_AND_V2_PLAN.md`.
 
 ## Scope — do not expand into
 
