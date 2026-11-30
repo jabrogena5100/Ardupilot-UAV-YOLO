@@ -129,10 +129,12 @@ class LauncherTests(unittest.TestCase):
         rc, out = L.launch(api, self.a(confirm_paid="t_run"), "abc")
         self.assertTrue(out["created"])
         spec = api.calls[0][1]
-        cmd = spec["dockerStartCmd"][-1]
+        cmd = spec["cmd"][-1]                                   # REST v2 body: entrypoint bash -lc + cmd [boot]
+        self.assertEqual(spec["entrypoint"], ["bash", "-lc"])
         self.assertIn("pod_supervisor.py", cmd)
         self.assertIn("--hard-timeout-s 60", cmd)
-        self.assertEqual(spec["networkVolumeId"], "sej40ez3ia")
+        self.assertEqual(spec["mounts"]["network"][0]["volumeId"], "sej40ez3ia")
+        self.assertEqual(spec["gpu"]["count"], 1)
         self.assertNotIn("RUNPOD_API_KEY", json.dumps(spec))
 
     def test_refused_when_pod_running(self):
@@ -198,7 +200,7 @@ class InfraTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             env = {"PATH": os.environ["PATH"], "HOME": td, "TMPDIR": td,
                    **{k: v for k, v in spec["env"].items() if k.startswith("ORCH_BUNDLE_B64_")}}
-            r = subprocess.run(["bash", "-c", spec["dockerStartCmd"][-1]], cwd=td, env=env, capture_output=True, text=True,
+            r = subprocess.run(["bash", "-c", spec["cmd"][-1]], cwd=td, env=env, capture_output=True, text=True,
                                timeout=60)
         self.assertEqual(r.returncode, 5, r.stderr)  # reached the supervisor; no key => refuses to run the job
         self.assertIn("refusing to run a job that cannot self-stop", r.stderr)
@@ -571,7 +573,10 @@ class EnforceTests(unittest.TestCase):
         self.assertFalse([m for m in methods if "delete" in m or "terminate" in m or "remove" in m], methods)
         src = read(os.path.join(RP, "rp_common.py"))
         self.assertEqual(sorted(set(re.findall(r'self\._call\("([A-Z]+)"', src))), ["GET", "POST"])
-        self.assertEqual(sorted(set(re.findall(r'self\._call\("POST", f?"([^"]+)"', src))), ["/pods", "/pods/{pod_id}/stop"])
+        self.assertEqual(sorted(set(re.findall(r'self\._call\("POST", f?"([^"]+)"', src))), ["/pods", "/pods/{pod_id}/action"])
+        # REST v2 folds stop/terminate into one /action endpoint: the only action the client may ever send is "stop"
+        self.assertEqual(sorted(set(re.findall(r'"action": "([a-z]+)"', src))), ["stop"])
+        self.assertNotIn("terminate", src.replace("delete/terminate", ""))
 
     def test_loop_stops_pod_within_one_interval_after_deadline(self):
         B = 1_700_000_000
@@ -673,8 +678,8 @@ class ClientTests(unittest.TestCase):
         class H(http.server.BaseHTTPRequestHandler):
             def _do(self):
                 seen.append((self.command, self.path, self.headers.get("User-Agent"), self.headers.get("Authorization")))
-                code = 500 if self.path.endswith("/fail/stop") else 200
-                body = b"[]" if self.path == "/pods" else b"{}"
+                code = 500 if "/fail/" in self.path else 200
+                body = b'{"pods": [], "pagination": {"hasNextPage": false}}' if self.path.startswith("/pods?") else b"{}"
                 self.send_response(code)
                 self.end_headers()
                 self.wfile.write(body)
@@ -693,12 +698,12 @@ class ClientTests(unittest.TestCase):
     def test_verbs_and_user_agent(self):
         self.assertEqual(self.api.list_pods(), [])
         self.api.stop_pod("abc")
-        self.assertEqual([c[:2] for c in self.seen], [("GET", "/pods"), ("POST", "/pods/abc/stop")])
+        self.assertEqual([c[:2] for c in self.seen], [("GET", "/pods?limit=100"), ("POST", "/pods/abc/action")])
         self.assertTrue(all(c[2] == C.UA for c in self.seen))
 
     def test_error_does_not_leak_key(self):
         with self.assertRaises(C.RunPodError) as cm:
-            self.api.stop_pod("fail/stop".replace("/stop", ""))
+            self.api.stop_pod("fail")
         self.assertNotIn(SECRET, str(cm.exception))
         with self.assertRaises(C.RunPodError):
             C.RunPodAPI(key=SECRET, base="http://127.0.0.1:9").list_pods()

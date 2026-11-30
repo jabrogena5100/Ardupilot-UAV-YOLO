@@ -181,6 +181,16 @@ class Agent:
             conf_threshold=float(pcfg.get("conf_threshold", 0.45)),
             investigate_cooldown_s=float(pcfg.get("investigate_cooldown_s", 0.0)),
         )
+        # V2 map mode (perception.planner.mode = "map"): log-odds belief grid instead of the V1 max(conf) placeholder
+        plcfg = pcfg.get("planner") or {}
+        if str(plcfg.get("mode", "reactive")) == "map":
+            from mapping.probability_map import from_params
+            pmap = from_params(self.N, plcfg)
+            self.planner.enable_map(pmap, p_go=float(plcfg.get("p_go", 0.5)), p_keep=float(plcfg.get("p_keep", 0.25)))
+            print(f"[agent] planner: MAP mode s={pmap.s:.4f} f={pmap.f:.5f} prior={pmap.prior} half_life={pmap.half_life_s}s "
+                  f"p_go={self.planner.p_go} -> {pmap.hits_to_go(self.planner.p_go)} hit(s) from prior to investigate", flush=True)
+        elif plcfg.get("mode") not in (None, "reactive"):
+            raise SystemExit(f"perception.planner.mode must be 'reactive' or 'map', got {plcfg.get('mode')!r}")
         # Camera look direction = vehicle heading. Off by default (the vehicle then holds its takeoff yaw); the paired
         # Level 3 configs turn it on for EVERY arm, baseline included, so flight behaviour is identical across arms.
         self.yaw_to_track = bool((pcfg.get("camera") or {}).get("yaw_to_track", False))
@@ -300,7 +310,7 @@ class Agent:
         self._last_map_emit = now
 
     def emit_belief_if_due(self, now: float) -> None:
-        if not self.planner.evidence:
+        if not self.planner.has_belief():
             return
         if (now - self._last_belief_emit) < self._belief_emit_period:
             return
@@ -346,7 +356,7 @@ class Agent:
         except Exception as e:
             self._vp(f"PERCEPTION: observe failed ({e})")
             return
-        self._handle_detections(detections, mine, now)
+        self._handle_detections(detections, mine, now, getattr(self.perception, "last_footprint", None))
 
     def _perception_worker(self) -> None:
         while not self.stop:
@@ -355,23 +365,24 @@ class Agent:
             except queue.Empty:
                 continue
             try:
-                self._perc_out.put((pose, self.perception.observe(pose), None))
+                dets = self.perception.observe(pose)
+                self._perc_out.put((pose, dets, None, getattr(self.perception, "last_footprint", None)))
             except Exception as e:
-                self._perc_out.put((pose, [], e))
+                self._perc_out.put((pose, [], e, None))
 
     def _drain_perception(self, mine: Dict[str, Any], now: float) -> None:
         """Main-thread side of the async path: deliver finished frames (broadcast, planner) without ever waiting for one."""
         while True:
             try:
-                _pose, detections, err = self._perc_out.get_nowait()
+                _pose, detections, err, looked = self._perc_out.get_nowait()
             except queue.Empty:
                 return
             if err is not None:
                 self._vp(f"PERCEPTION: observe failed ({err})")
                 continue
-            self._handle_detections(detections, mine, now)
+            self._handle_detections(detections, mine, now, looked)
 
-    def _handle_detections(self, detections, mine: Dict[str, Any], now: float) -> None:
+    def _handle_detections(self, detections, mine: Dict[str, Any], now: float, looked=None) -> None:
         for d in detections:
             # Broadcast every detection, including weak ones. Fog scores them
             # all; filtering before the bus would hide false positives from
@@ -382,8 +393,12 @@ class Agent:
                 lat=mine.get("lat"), lon=mine.get("lon"), alt=mine.get("alt"),
                 frame_id=d.frame_id, t=now,
             ))
-            if self.planner.on_detection(d.i, d.j, d.cls, d.conf, now, source="self"):
+            if self.planner.mode == "reactive" and self.planner.on_detection(d.i, d.j, d.cls, d.conf, now, source="self"):
                 self._vp(f"DETECT: {d.cls} {d.conf:.2f} at ({d.i},{d.j})")
+        if self.planner.mode == "map":
+            hits = self.planner.on_frame(looked, [(d.i, d.j, d.conf) for d in detections], now)
+            for c in hits:
+                self._vp(f"DETECT: smoke at ({c[0]},{c[1]}) p={self.planner.map.prob(c, now):.2f}")
 
     # ================= incoming messages =================
 

@@ -156,6 +156,7 @@ class YoloPerception:
         self.frames = frame_source
         self.latencies_ms: List[float] = []
         self.n_frames = self.n_boxes = self.n_dropped = 0
+        self.last_footprint: Optional[List[Tuple[int, int]]] = None
         print(f"[perception] YOLO loaded tag={self.model_tag} sha256={(self.sha or 'injected')[:12]} "
               f"conf>={self.conf} camera hfov={self.hfov_deg} pitch={self.pitch_deg} (nadir=90) weights={weights}")
 
@@ -171,6 +172,8 @@ class YoloPerception:
         cam = Camera.from_pose(pose, CameraIntrinsics(w, h, self.hfov_deg), self.lat0, self.lon0, self.pitch_deg)
         fid = f"{self.model_tag}:{pose.sysid}:{self.n_frames}"
         dets = boxes_to_detections(boxes, cam, self.grid_spec, frame_id=fid, meta={"infer_ms": round(dt, 1)}, anchor=self.anchor)
+        # V2: the cells this frame looked at, so a map-mode planner can lower belief where nothing was seen
+        self.last_footprint = cam.cells_in_footprint(self.grid_spec)
         self.n_frames += 1
         self.n_boxes += len(boxes)
         self.n_dropped += len(boxes) - len(dets)

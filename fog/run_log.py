@@ -64,6 +64,8 @@ class RunLogger:
         self.cov_rows: List[Sequence[Any]] = [COVERAGE_HEADER]
         self.fire_rows: List[Sequence[Any]] = [FIRE_HEADER]
         self.det_rows: List[Sequence[Any]] = [DETECTION_HEADER]
+        # V2: every BELIEF message, sparse (cells with p >= 0.02); written only if any arrived, so V1 runs keep their file set
+        self.belief_rows: List[Sequence[Any]] = [("t", "sys", "i", "j", "p", "tag")]
 
         # config context, filled by attach_config()
         self.mission = ""
@@ -178,6 +180,20 @@ class RunLogger:
             self.tag, self.strategy,
         ))
 
+    def add_belief(self, t: float, sysid: Any, probs: Any, floor: float = 0.02) -> None:
+        if not isinstance(probs, list):
+            return
+        for i, row in enumerate(probs):
+            if not isinstance(row, list):
+                continue
+            for j, p in enumerate(row):
+                try:
+                    pf = float(p)
+                except (TypeError, ValueError):
+                    continue
+                if pf >= floor:
+                    self.belief_rows.append((f"{t:.2f}", sysid, i, j, f"{pf:.4f}", self.tag))
+
     # ---------------- teardown ----------------
 
     def finish(self, fog: Any, reason: str, t_end: float, t0: float,
@@ -185,6 +201,8 @@ class RunLogger:
         self._write_csv(self.cov_path, self.cov_rows)
         self._write_csv(self.fire_path, self.fire_rows)
         self._write_csv(self.det_path, self.det_rows)
+        if len(self.belief_rows) > 1:
+            self._write_csv(self._p(f"belief_{self.tag}.csv"), self.belief_rows)
 
         cells = [CELLS_HEADER]
         for i in range(fog.N):

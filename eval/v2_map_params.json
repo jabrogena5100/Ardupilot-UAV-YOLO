@@ -1,0 +1,143 @@
+{
+ "description": "eval/v2_map_params.py \u2014 per-arm parameters of the V2 log-odds map (mapping/probability_map.py), from CALIBRATION data only.",
+ "mean_footprint_cells": 1.3365,
+ "inputs": {
+  "thresholds": "eval/level3_thresholds.json",
+  "calibration_scenarios": [
+   1001,
+   1002,
+   1003,
+   1005
+  ]
+ },
+ "fixed": {
+  "prior": 0.01,
+  "half_life_s": 120.0,
+  "l_min": -6.0,
+  "l_max": 6.0,
+  "p_go": 0.5,
+  "p_keep": 0.25
+ },
+ "arms": {
+  "A0": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.45,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "A1": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.3,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "A2": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.35,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "B2s0": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.01,
+   "sensitivity": 0.619402,
+   "false_rate": 0.072315,
+   "logodds_hit": 2.1477,
+   "logodds_miss": -0.8909,
+   "hits_to_go": 3,
+   "source": {
+    "recall": 0.6203,
+    "visible_frames": 266,
+    "fp": 61,
+    "frames": 640
+   }
+  },
+  "B2s1": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.01,
+   "sensitivity": 0.555979,
+   "false_rate": 0.074648,
+   "logodds_hit": 2.008,
+   "logodds_miss": -0.7343,
+   "hits_to_go": 3,
+   "source": {
+    "recall": 0.5564,
+    "visible_frames": 266,
+    "fp": 63,
+    "frames": 640
+   }
+  },
+  "B2s2": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.02,
+   "sensitivity": 0.735033,
+   "false_rate": 0.045488,
+   "logodds_hit": 2.7825,
+   "logodds_miss": -1.2816,
+   "hits_to_go": 2,
+   "source": {
+    "recall": 0.7368,
+    "visible_frames": 266,
+    "fp": 38,
+    "frames": 640
+   }
+  }
+ }
+}

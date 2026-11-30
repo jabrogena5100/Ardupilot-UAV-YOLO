@@ -32,6 +32,16 @@ version is a log-odds Bayesian grid:
 which needs your Level 2 confusion matrices to supply sensitivity and
 specificity per model — so it is worth writing *after* the eval matrix is run,
 not before. When you do, swap the body of score() and leave choose() alone.
+
+Version 2: map mode (2026-11-30)
+--------------------------------
+`enable_map()` attaches a mapping.probability_map.ProbabilityMap. In map mode the
+planner is fed whole frames (`on_frame`: the cells the camera looked at plus the
+detections), so a look that finds nothing *lowers* a cell's belief; a cell becomes
+a target only when its posterior reaches `p_go`, and a committed target is dropped
+when it falls below `p_keep`. Arrival, cooldown and the score-then-distance ranking
+are unchanged. With no map attached every method behaves exactly as in V1, so the
+frozen V1 configs reproduce.
 """
 
 from __future__ import annotations
@@ -81,6 +91,36 @@ class PriorityPlanner:
         self.evidence: Dict[Cell, Evidence] = {}
         self.target: Optional[Cell] = None
         self.investigated: Set[Cell] = set()
+        self.map = None                      # V2: mapping.probability_map.ProbabilityMap, or None = V1 reactive mode
+        self.p_go = 0.5
+        self.p_keep = 0.25
+        self._now = 0.0
+
+    # ---------------- V2 map mode ----------------
+
+    def enable_map(self, pmap, p_go: float = 0.5, p_keep: float = 0.25) -> None:
+        if not (0.0 < p_keep <= p_go < 1.0):
+            raise ValueError(f"need 0 < p_keep <= p_go < 1, got {p_keep}, {p_go}")
+        self.map, self.p_go, self.p_keep = pmap, float(p_go), float(p_keep)
+
+    @property
+    def mode(self) -> str:
+        return "reactive" if self.map is None else "map"
+
+    def on_frame(self, looked: Optional[Iterable[Cell]], detections: Iterable[Tuple[int, int, float]], now: float) -> List[Cell]:
+        """Map mode: one perception frame. `detections` = (i, j, conf); those below conf_threshold are not hits. Returns the hit
+        cells. In reactive mode this just forwards each detection to on_detection (V1 behaviour)."""
+        self._now = max(self._now, float(now))
+        if self.map is None:
+            for i, j, conf in detections:
+                self.on_detection(i, j, "smoke", conf, now, source="self")
+            return []
+        hits = sorted({(int(i), int(j)) for i, j, conf in detections if float(conf) >= self.conf_threshold})
+        self.map.update_frame(looked, hits, now)
+        return hits
+
+    def has_belief(self) -> bool:
+        return bool(self.map.L) if self.map is not None else bool(self.evidence)
 
     # ---------------- inputs ----------------
 
@@ -93,6 +133,10 @@ class PriorityPlanner:
         quietly filtered out before anyone counts them."""
         if conf < self.conf_threshold:
             return False
+        if self.map is not None:              # map mode: a peer's report is a hit with no footprint (no negative looks)
+            self._now = max(self._now, float(now))
+            self.map.update_frame(None, [(int(i), int(j))], now)
+            return True
         key = (int(i), int(j))
         if now < self.cooldown_until.get(key, float("-inf")):
             return False
@@ -122,12 +166,19 @@ class PriorityPlanner:
     # ---------------- maintenance ----------------
 
     def prune(self, now: float) -> None:
+        self._now = max(self._now, float(now))
+        if self.map is not None:
+            if self.target is not None and self.map.prob(self.target, now) < self.p_keep:
+                self.target = None
+            return
         for key in [k for k, ev in self.evidence.items() if ev.expires_at <= now]:
             self.evidence.pop(key, None)
         if self.target is not None and self.target not in self.evidence:
             self.target = None
 
     def score(self, cell: Cell) -> float:
+        if self.map is not None:
+            return self.map.prob(cell, self._now)
         ev = self.evidence.get(cell)
         if ev is None:
             return 0.0
@@ -158,6 +209,8 @@ class PriorityPlanner:
         tick makes drones oscillate between two similar candidates and arrive
         at neither."""
         avoid_set = set(avoid or ())
+        if self.map is not None:
+            return self._choose_map(cur_cell, avoid_set)
         if self.target is not None and self.target in self.evidence and self.target not in avoid_set:
             return self.target
 
@@ -173,12 +226,33 @@ class PriorityPlanner:
         self.target = min(candidates, key=rank)
         return self.target
 
+    def _choose_map(self, cur_cell: Optional[Cell], avoid_set: Set[Cell]) -> Optional[Cell]:
+        now = self._now
+        def cooling(c: Cell) -> bool:
+            return now < self.cooldown_until.get(c, float("-inf"))
+        t = self.target
+        if t is not None and t not in avoid_set and not cooling(t) and self.map.prob(t, now) >= self.p_keep:
+            return t
+        candidates = [c for c, _p in self.map.cells_above(self.p_go, now) if c not in avoid_set and not cooling(c)]
+        if not candidates:
+            self.target = None
+            return None
+
+        def rank(c: Cell) -> Tuple[float, int]:
+            dist = 0 if cur_cell is None else max(abs(c[0] - cur_cell[0]), abs(c[1] - cur_cell[1]))
+            return (-self.map.prob(c, now), dist)
+
+        self.target = min(candidates, key=rank)
+        return self.target
+
     # ---------------- reporting ----------------
 
     def belief_grid(self, n_cells: int) -> List[List[float]]:
         """Current evidence as an N x N grid, for the BELIEF message. This is
         the placeholder the dashboard's probability layer draws; replace with
         the real posterior once probability_map.py lands."""
+        if self.map is not None:
+            return self.map.grid(self._now)
         grid = [[0.0] * n_cells for _ in range(n_cells)]
         for (i, j) in self.evidence:
             if 0 <= i < n_cells and 0 <= j < n_cells:
@@ -186,4 +260,6 @@ class PriorityPlanner:
         return grid
 
     def live_cells(self) -> List[Cell]:
+        if self.map is not None:
+            return [c for c, _p in self.map.cells_above(self.p_keep, self._now)]
         return list(self.evidence.keys())

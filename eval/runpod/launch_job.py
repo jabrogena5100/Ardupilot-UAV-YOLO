@@ -89,10 +89,11 @@ def build_spec(a, git_commit, bundle, deadline_epoch):
     env = {"GIT_COMMIT": git_commit, "BUNDLE_SHA256": bundle_sha, **dict(zip(names, chunks)), **dict(getattr(a, "extra_env", {}) or {})}
     if getattr(a, "results_token", None):
         env["RESULTS_TOKEN"] = a.results_token
-    spec = {"name": C.tag_name(a.run_name, deadline_epoch), "imageName": a.image, "cloudType": "SECURE", "gpuCount": 1,
-            "gpuTypeIds": [a.gpu], "dataCenterIds": [a.data_center], "networkVolumeId": a.volume_id,
-            "volumeMountPath": a.mount, "containerDiskInGb": a.container_disk_gb, "env": env,
-            "dockerStartCmd": ["bash", "-lc", boot]}
+    # REST v2 create body (nested gpu / mounts; v1's flat fields are rejected with 422)
+    spec = {"name": C.tag_name(a.run_name, deadline_epoch), "image": a.image, "cloud": "SECURE",
+            "gpu": {"id": a.gpu, "count": int(getattr(a, "gpu_count", 1) or 1)}, "dataCenterIds": [a.data_center],
+            "mounts": {"network": [{"volumeId": a.volume_id, "path": a.mount}]}, "disk": int(a.container_disk_gb), "env": env,
+            "entrypoint": ["bash", "-lc"], "cmd": [boot]}
     if getattr(a, "ports", None):
         spec["ports"] = list(a.ports)
     return spec
@@ -142,7 +143,7 @@ def launch(api, a, git_commit, now=time.time):
         out["create_error"] = {"code": e.code, "detail": e.detail}
         return 3, out
     out.update(created=True, pod_id=pod.get("id"))
-    price = pod.get("costPerHr")
+    price = pod.get("cost", pod.get("costPerHr"))
     if pod.get("id") and price is not None and price > a.max_hourly_price:  # price is only known after creation
         api.stop_pod(pod["id"])
         out.update(stopped_for_price=True, cost_per_hr=price)
@@ -159,7 +160,7 @@ def status(api, now=time.time, log_lines=20):
     pods = []
     for p in api.list_pods():
         dl = C.parse_deadline(p.get("name"))
-        pods.append({"id": p.get("id"), "name": p.get("name"), "state": p.get("desiredStatus"),
+        pods.append({"id": p.get("id"), "name": p.get("name"), "state": C.pod_status(p),
                      "deadline_utc": None if dl is None else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(dl)),
                      "overdue_s": None if dl is None else max(0, int(t - dl)) if C.is_running(p) else 0})
     out = {"pods": pods, "running": sum(1 for p in pods if p["state"] == "RUNNING"), "billed_total_usd": round(api.billed_total(), 2)}
@@ -211,6 +212,7 @@ def add_job_args(p, job_required=True):
                  ("mount", DEFAULTS["mount"]), ("image", DEFAULTS["image"])):
         p.add_argument("--" + k, default=v)
     p.add_argument("--container-disk-gb", type=int, default=DEFAULTS["container_disk_gb"])
+    p.add_argument("--gpu-count", type=int, default=1, help="GPUs on the one pod (REST v2 gpu.count)")
     p.add_argument("--confirm-paid", default="", help="must equal --run-name to create a pod")
     p.add_argument("--port", action="append", default=[], dest="ports", help="expose a pod port, e.g. 8000/http (RunPod HTTPS proxy)")
     p.add_argument("--results-token-file", default="", help="file holding the results-endpoint token (created 0600 if missing; must be outside the repo)")

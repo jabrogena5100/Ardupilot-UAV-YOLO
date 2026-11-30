@@ -113,6 +113,17 @@ def setup_fire(cfg: Dict[str, Any], fog: Fog) -> Optional[FireSim]:
         return None
 
 
+def fire_steps_due(elapsed_s: float, dt_s: float) -> int:
+    """Run-clock fire: how many FireSim steps should have happened `elapsed_s` seconds after t = 0.
+
+    V1 scheduled each step dt after the *previous* step finished, so a busy loop made the fire slower
+    (docs/experiments/level3_final/fire_clock.md). With fire_model.clock = "run" the fire instead catches
+    up to floor(elapsed / dt) steps, so every arm sees the same fire per run-second however loaded fog is."""
+    if elapsed_s <= 0.0:
+        return 0
+    return int(elapsed_s / max(1e-6, dt_s) + 1e-9)
+
+
 def gate_ready(agent_info: Dict[Any, Dict[str, Any]], min_alt_m: float, now: float, fresh_s: float = 5.0) -> int:
     """Number of agents currently reporting (POSE fresher than fresh_s) an altitude of at least min_alt_m."""
     return sum(1 for info in agent_info.values()
@@ -201,6 +212,13 @@ def main() -> None:
     t0 = time.time()
     next_tick = 0.0
     next_fire_step = 0.0
+    fire_clock = str(((cfg.get("fire_model") or {}) if isinstance(cfg, dict) else {}).get("clock", "wall"))
+    if fire_clock not in ("wall", "run"):
+        raise SystemExit(f"[fog] fire_model.clock must be 'wall' or 'run', got {fire_clock!r}")
+    fire_steps_done = 0
+    if fire_sim is not None:
+        print(f"[fog] fire clock: {fire_clock}" + (" (V1 behaviour: slows when fog is loaded)" if fire_clock == "wall" else
+              " (steps follow run time, catch up when behind)"))
     tick_period = 1.0 / max(0.1, args.tick_rate_hz)
     viz_meta = {
         "tag": logger.tag,
@@ -286,6 +304,8 @@ def main() -> None:
 
             elif typ == schema.BELIEF:
                 fog.ingest_belief(m.get("sys"), m.get("p"), m.get("N", 0))
+                if gate_open:
+                    logger.add_belief(time.time() - t0, m.get("sys"), m.get("p"))
 
         # ---------- 1b. run-start gate ----------
         if not gate_open:
@@ -296,6 +316,7 @@ def main() -> None:
                 fire_sim.ignite_many(fire_cfg.get("initial_ignitions") or [])
                 fog.sync_fire_from_sim(fire_sim)
                 t0, next_tick, next_fire_step = time.time(), 0.0, 0.0
+                fire_steps_done = 0
                 print(f"[fog] START GATE OPEN after {t0 - t_wait:.1f}s: {ready} agent(s) airborne; fire ignited; "
                       f"t=0 now ({pre_gate_dets} pre-gate detections ignored)")
                 logger.note_gate(t0 - t_wait, pre_gate_dets)
@@ -308,7 +329,17 @@ def main() -> None:
                 continue
 
         # ---------- 2. advance fire (fog owns truth) ----------
-        if fire_sim is not None and time.time() >= next_fire_step:
+        if fire_sim is not None and fire_clock == "run":
+            due = fire_steps_due(time.time() - t0, fire_sim.dt_seconds)
+            while fire_steps_done < due:
+                changed = fire_sim.step()
+                fire_steps_done += 1
+                # ignition stamped at the step's run time, not at the (possibly late) moment it was computed
+                fog.sync_fire_from_sim(fire_sim, t_abs=t0 + fire_steps_done * fire_sim.dt_seconds)
+                if oracle:
+                    for i, j, state, heat in changed:
+                        bus.send(schema.make_hazard(i=i, j=j, state=state, heat=heat))
+        elif fire_sim is not None and time.time() >= next_fire_step:
             changed = fire_sim.step()
             fog.sync_fire_from_sim(fire_sim)
             next_fire_step = time.time() + max(0.001, fire_sim.dt_seconds)

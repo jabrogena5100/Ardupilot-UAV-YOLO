@@ -8,14 +8,17 @@ import os
 import re
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
-API_BASE = "https://rest.runpod.io/v1"
+API_BASE = "https://api.runpod.io/v2"   # REST v1 (rest.runpod.io/v1) was retired 2026-11-15; migrated 2026-11-30
 GRAPHQL_URL = "https://api.runpod.io/graphql"
 UA = "wildfire-orchestrator/1"  # the default urllib User-Agent is rejected with 403
 
 # Limits from CLAUDE.md "Autonomous Development and Compute Policy".
-LIMITS = {"per_experiment_usd": 20.0, "autonomous_usd": 100.0, "max_running_pods": 1}
+# Owner decision 2026-11-30 (V2): "use however much you like" with a $131.88 prepaid balance. Per-experiment cap raised to $40, cumulative
+# project cap to $140 billed ($18.11 billed before V2 + about $120); the prepaid balance is the hard limit. Still one paid pod at a time.
+LIMITS = {"per_experiment_usd": 40.0, "autonomous_usd": 140.0, "max_running_pods": 1}
 RUN_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{2,63}$")
 
 
@@ -51,8 +54,23 @@ class RunPodAPI:
             raise RunPodError(f"{method} {path} -> {type(e).__name__}") from None
         return json.loads(raw) if raw.strip() else {}
 
+    def _list(self, path, key):
+        """v2 wraps lists ({key: [...], pagination}) and pages them; return the plain list like v1 did."""
+        out, cursor = [], None
+        for _ in range(100):
+            q = "?limit=100" + (f"&cursor={urllib.parse.quote(cursor)}" if cursor else "")
+            r = self._call("GET", path + q)
+            if isinstance(r, list):                 # tolerate a bare array
+                return r
+            out += r.get(key) or []
+            pg = r.get("pagination") or {}
+            if not pg.get("hasNextPage") or not pg.get("nextCursor"):
+                break
+            cursor = pg["nextCursor"]
+        return out
+
     def list_pods(self):
-        return self._call("GET", "/pods")
+        return self._list("/pods", "pods")
 
     def get_pod(self, pod_id):
         return self._call("GET", f"/pods/{pod_id}")
@@ -61,10 +79,10 @@ class RunPodAPI:
         return self._call("POST", "/pods", spec)
 
     def stop_pod(self, pod_id):
-        return self._call("POST", f"/pods/{pod_id}/stop")
+        return self._call("POST", f"/pods/{pod_id}/action", {"action": "stop"})
 
     def list_network_volumes(self):
-        return self._call("GET", "/networkvolumes")
+        return self._list("/network-volumes", "networkVolumes")
 
     def stop_pod_graphql(self, pod_id):
         """Stop via GraphQL `podStop`. The key RunPod injects into a pod gets HTTP 403 on REST stop but this mutation works with it
@@ -86,17 +104,23 @@ class RunPodAPI:
         return res.get("data", {})
 
     def billed_total(self):
-        pods = self._call("GET", "/billing/pods")
-        vols = self._call("GET", "/billing/networkvolumes")
-        return sum(r["amount"] for r in pods) + sum(r["amount"] for r in vols)
+        """Total billed spend since 2026-09-01 (project start), all resource kinds, from the aggregated v2 billing endpoint."""
+        r = self._call("GET", "/billing?bucketSize=month&startTime=2026-09-01T00:00:00Z&limit=100")
+        recs = r.get("records", []) if isinstance(r, dict) else r
+        return float(sum(float(x.get("totalAmount", 0.0) or 0.0) for x in recs))
+
+
+def pod_status(pod):
+    """v2 reports `status`; v1 reported `desiredStatus`."""
+    return str(pod.get("status") or pod.get("desiredStatus") or "").upper()
 
 
 def is_running(pod):
-    return str(pod.get("desiredStatus", "")).upper() == "RUNNING"
+    return pod_status(pod) in ("RUNNING", "PROVISIONING", "STARTING")
 
 
 def is_stopped(pod):
-    return str(pod.get("desiredStatus", "")).upper() in ("EXITED", "STOPPED")
+    return pod_status(pod) in ("EXITED", "STOPPED", "TERMINATED")
 
 
 def sha256_file(path, chunk=1 << 20):

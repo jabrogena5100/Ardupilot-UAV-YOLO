@@ -242,13 +242,15 @@ class Fog:
 
     # ================= fire truth =================
 
-    def sync_fire_from_sim(self, sim: FireSim) -> None:
+    def sync_fire_from_sim(self, sim: FireSim, t_abs: Optional[float] = None) -> None:
+        """t_abs: absolute time to stamp new ignitions with (run-clock fire); None = now (V1 behaviour)."""
         snap = sim.snapshot()
+        stamp = time.time() if t_abs is None else float(t_abs)
         for i in range(self.N):
             for j in range(self.N):
                 self.fire_state[i][j] = snap[i][j]
                 if snap[i][j] == BURNING and (i, j) not in self.fire_first_t:
-                    self.fire_first_t[(i, j)] = time.time()
+                    self.fire_first_t[(i, j)] = stamp
                 self.fire_heat[i][j] = clamp(sim.cells[i][j].heat, 0.0, 1.0)
                 if self.first_ignition_t is None and snap[i][j] == BURNING:
                     self.first_ignition_t = sim.time_s
