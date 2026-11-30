@@ -38,6 +38,11 @@ OUT = f"{W}/runs/{TAG}"
 SPL = f"{W}/splits/boreal_v2"
 SYN = f"{W}/synth_smoke_v1"
 EXP = f"{OUT}/export"
+# Attempt 1 (v2_dataeff, 2026-11-30) ran at ~17 s/epoch with GPUs ~3% busy: Ultralytics writes last.pt/best.pt every epoch and the run directory
+# was on the network volume. Training now writes to the pod's local disk; each finished run is copied to the volume. Protocol unchanged.
+LOCAL = os.environ.get("LOCAL_DIR", "/root/v2_local")
+TRAIN_DEADLINE_S = int(os.environ.get("TRAIN_DEADLINE_S", "63000"))   # no training STARTS after this; running ones are cut here + 1 h
+
 FULL_TRAIN = 3462
 BASE_EPOCHS = 100
 SEEDS = [int(s) for s in os.environ.get("SEEDS", "0 1 2").split()]
@@ -75,7 +80,9 @@ def status_loop():
     while True:
         try:
             for name, r in list(STATE["runs"].items()):
-                rc = f"{OUT}/train/{name}/results.csv"
+                rc = f"{LOCAL}/train/{name}/results.csv"
+                if not os.path.exists(rc):
+                    rc = f"{OUT}/train/{name}/results.csv"
                 if os.path.exists(rc):
                     rows = open(rc).read().strip().splitlines()
                     r["epochs_done"] = max(0, len(rows) - 1)
@@ -124,15 +131,16 @@ def setup():
         sys.exit("ABORT: synth_smoke_v1 hash check failed: " + r.stdout[-500:] + r.stderr[-500:])
     log("integrity OK (boreal_v2 file lists, synth_smoke_v1 10,616 hashes)")
     # fetch the COCO start weights once, so parallel trainings do not race on the same download
-    r = sh(f"cd {OUT} && {sys.executable} -c \"from ultralytics import YOLO; YOLO('yolov8s.pt')\"")
-    log("yolov8s.pt", "ok" if os.path.exists(f"{OUT}/yolov8s.pt") else ("MISSING " + r.stdout[-300:] + r.stderr[-300:]))
+    os.makedirs(LOCAL, exist_ok=True)
+    r = sh(f"cd {LOCAL} && {sys.executable} -c \"from ultralytics import YOLO; YOLO('yolov8s.pt')\"")
+    log("yolov8s.pt", "ok" if os.path.exists(f"{LOCAL}/yolov8s.pt") else ("MISSING " + r.stdout[-300:] + r.stderr[-300:]))
     return env
 
 
 def farm(name, items):
     """Symlink farm <OUT>/data/<name>/{images,labels}/train from (image_path, label_path_or_None). Labels are symlinked when they
     exist; a missing label = background image (Ultralytics treats it as empty)."""
-    d = f"{OUT}/data/{name}"
+    d = f"{LOCAL}/data/{name}"
     os.makedirs(f"{d}/images/train")
     os.makedirs(f"{d}/labels/train")
     for img, lab in items:
@@ -148,7 +156,7 @@ def build_data():
     subsets = json.load(open(f"{REPO}/docs/experiments/v2_data_efficiency/subsets.json"))["subsets"]
     # shared val farm (full Boreal v2 val), so no Ultralytics label cache is ever written into the frozen split directory
     val = sorted(os.listdir(f"{SPL}/images/val"))
-    vd = f"{OUT}/data/val"
+    vd = f"{LOCAL}/data/val"
     os.makedirs(f"{vd}/images/val")
     os.makedirs(f"{vd}/labels/val")
     for b in val:
@@ -180,7 +188,8 @@ def build_data():
             for s in SEEDS:
                 runs.append({"name": f"{cond}_{fr}_seed{s}", "cond": cond, "fraction": fr, "seed": s, "data": yml, "n_train": n,
                              "n_real": len(real), "n_synth": n - len(real), "epochs": epochs, "subset_sha256": subsets[fr]["filelist_sha256"]})
-    runs.sort(key=lambda r: (-r["epochs"], r["name"]))   # longest (most epochs, most val passes) first
+    order = {"mixed_r100": 0, "mixed_r50": 1, "mixed_r25": 2, "mixed_r10": 3, "real_r50": 4, "real_r25": 5, "real_r10": 6}
+    runs.sort(key=lambda r: (order[f"{r['cond']}_{r['fraction']}"], r["seed"]))   # most important first: Model C (mixed r100) and the mixed arms
     json.dump(runs, open(f"{OUT}/plan.json", "w"), indent=1)
     for r in runs:
         STATE["runs"][r["name"]] = {"state": "queued", "epochs": r["epochs"], "n_train": r["n_train"]}
@@ -195,11 +204,18 @@ def train(run, gpu, workers, cache):
     STATE["runs"][name].update(state="training", gpu=gpu, start_s=int(time.time() - T0))
     args = (f"yolo detect train model=yolov8s.pt data={run['data']} epochs={run['epochs']} patience={run['epochs']} imgsz=640 batch=32 "
             f"seed={run['seed']} deterministic=True workers={workers} plots=True optimizer=AdamW lr0=0.002 momentum=0.9 warmup_bias_lr=0.0 "
-            f"{'cache=ram ' if cache else ''}device={gpu} project={OUT}/train name={name} exist_ok=False")
+            f"{'cache=ram ' if cache else ''}device={gpu} project={LOCAL}/train name={name} exist_ok=False")
     t0 = time.time()
+    limit = max(600, TRAIN_DEADLINE_S + 3600 - int(time.time() - T0))
     with open(f"{OUT}/train/{name}_train.log", "w") as lf:
-        rc = subprocess.run(args, shell=True, stdout=lf, stderr=subprocess.STDOUT, cwd=OUT, timeout=6 * 3600).returncode
+        try:
+            rc = subprocess.run(args, shell=True, stdout=lf, stderr=subprocess.STDOUT, cwd=LOCAL, timeout=limit).returncode
+        except subprocess.TimeoutExpired:
+            sh(f"pkill -f 'name={name} '")
+            rc = -9
     wall = int(time.time() - t0)
+    if os.path.isdir(f"{LOCAL}/train/{name}"):
+        shutil.copytree(f"{LOCAL}/train/{name}", f"{OUT}/train/{name}")
     best = f"{OUT}/train/{name}/weights/best.pt"
     rec = dict(run, train_rc=rc, train_wall_seconds=wall, gpu=gpu, workers=workers, cache="ram" if cache else "none", command=args,
                environment=STATE.get("env"))
@@ -219,6 +235,7 @@ def train(run, gpu, workers, cache):
 def train_all(runs, env):
     STATE["phase"] = "train"
     os.makedirs(f"{OUT}/train", exist_ok=True)
+    os.makedirs(f"{LOCAL}/train", exist_ok=True)
     ngpu = max(1, len(env["gpus"]))
     workers = max(2, min(8, (env["nproc"] or 8) // ngpu - 1))
     need_gb = 6 * ngpu + 8
@@ -233,6 +250,12 @@ def train_all(runs, env):
         while True:
             with LOCK:
                 if not q:
+                    return
+                if time.time() - T0 > TRAIN_DEADLINE_S:
+                    for r in q:
+                        STATE["runs"][r["name"]]["state"] = "SKIPPED_time_guard"
+                    log(f"time guard: {len(q)} trainings not started", [r["name"] for r in q])
+                    q.clear()
                     return
                 r = q.pop(0)
             try:

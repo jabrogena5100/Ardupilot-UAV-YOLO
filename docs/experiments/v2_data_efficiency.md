@@ -50,6 +50,12 @@ One RunPod pod, 4x RTX 4090 (secure, US-IL-1, $3.56/h at creation check), one tr
 `eval/runpod/v2_data_efficiency_job.py` under `pod_supervisor.py` from a git checkout of the pinned commit. Hard timeout 9 h
 (worst case about $33, under the owner's 2026-11-30 limits). Spend is recorded in `docs/project-status.md`.
 
+**Attempt log (before any result):** 4x 4090 was not available in US-IL-1; attempt 1 (`v2_dataeff`, pod `lgjm00a80iqumd`, 2x RTX 4090,
+$1.78/h) was stopped by hand after about 13 minutes because epochs took about 17 s with the GPUs about 3% busy (per-epoch checkpoint writes
+to the network volume). Attempt 2 (`v2_dataeff_try2`) trains on the pod's local disk and copies each finished run to the volume, starts the
+most important arms first (mixed r100, then mixed r50/r25/r10, then real r50/r25/r10), and stops STARTING trainings after 17.5 h so the
+evaluation always runs (hard timeout 20 h, worst case about $36). No protocol setting changed; attempt 1 produced no checkpoint.
+
 ---
 
 ## Results
