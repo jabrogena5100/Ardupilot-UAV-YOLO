@@ -66,11 +66,43 @@ def hud_inv(d, burned):
     return tr, fa, both
 
 
+def map_agreement(d):
+    """Mean |p_UAV1 - p_UAV2| over all cells, at each UAV-1 belief snapshot paired with UAV 2's nearest earlier snapshot (absent cell =
+    below the 0.02 logging floor = 0). A shared map should give ~0; private maps diverge. Verifies that sharing actually happened."""
+    f = glob.glob(os.path.join(d, "belief_*.csv"))
+    if not f:
+        return None
+    snaps = {}
+    for r in csv.DictReader(open(f[0])):
+        t = float(r["t"])
+        if t > T:
+            continue
+        s = snaps.setdefault(r["sys"], [])
+        if not s or t - s[-1][0] > 0.6:
+            s.append([t, {}])
+        s[-1][1][(int(r["i"]), int(r["j"]))] = float(r["p"])
+    if not snaps:
+        return None
+    if len(snaps) < 2:          # the other UAV never logged a belief: its map stayed at the prior (below the logging floor)
+        return round(float(np.mean([sum(m.values()) / 100.0 for _t, m in next(iter(snaps.values()))])), 4)
+    a, b = (snaps[k] for k in sorted(snaps)[:2])
+    diffs, k = [], 0
+    for t, m in a:
+        while k + 1 < len(b) and b[k + 1][0] <= t:
+            k += 1
+        if b[k][0] > t:
+            continue
+        o = b[k][1]
+        diffs.append(sum(abs(m.get(c, 0.0) - o.get(c, 0.0)) for c in set(m) | set(o)) / 100.0)
+    return round(float(np.mean(diffs)), 4) if diffs else None
+
+
 def run_row(d):
     r = L.run_metrics(d)
     burned = {(int(x["i"]), int(x["j"])) for x in csv.DictReader(open(glob.glob(os.path.join(d, "fire_cells_*.csv"))[0]))}
     r["inv_true_s"], r["inv_false_s"], r["both_inv_s"] = hud_inv(d, burned)
     r.update(V.map_metrics(d, r))
+    r["map_disagreement"] = map_agreement(d)
     return r
 
 
@@ -92,7 +124,8 @@ def main():
              "Capped at 600 s where an event was not observed (lower bounds). Family value per scenario = mean over seeds.", "",
              "## Family means over scenarios (two UAVs)", "", "| metric | " + " | ".join(FAMS) + " |", "|---|" + "---|" * len(FAMS)]
     extra = [("ign_p50_s", "ignition cell belief >= 0.5, either UAV (s)", True), ("false_go_cells", "never-burning cells with p >= 0.5", False),
-             ("both_inv_s", "both UAVs diverting to one cell (HUD s)", False)]
+             ("both_inv_s", "both UAVs diverting to one cell (HUD s)", False),
+             ("map_disagreement", "map disagreement: mean abs(p1 - p2) per cell", False)]
     for key, lab, timed in METRICS + extra:
         vals = []
         for fm in FAMS:
