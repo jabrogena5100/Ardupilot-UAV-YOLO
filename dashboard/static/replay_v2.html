@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>V2 replay — what the drones believed</title>
+<style>
+:root{--bg:#000;--panel:#0b0b0b;--panel2:#161616;--line:#2a2a2a;--ink:#f5f5f5;--dim:#9a9a9a;--accent:#ffd400;--u2:#36d6ff;
+--fire:#ff5722;--good:#35d07f;--bad:#f4564a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 20px 6px}
+h1{margin:0;font-size:20px;letter-spacing:.2px}
+h1 b{color:var(--accent)}
+.sub{color:var(--dim);margin-top:2px}
+.bar{position:sticky;top:0;z-index:5;background:rgba(0,0,0,.92);backdrop-filter:blur(4px);border-bottom:1px solid var(--line);
+padding:10px 20px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.bar label{color:var(--dim);font-size:12px;display:flex;gap:6px;align-items:center}
+select,button{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 9px;font:inherit}
+button{cursor:pointer}
+button.on,button:hover{border-color:var(--accent);color:var(--accent)}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.play{display:flex;gap:8px;align-items:center;flex:1 1 360px}
+#play{min-width:74px;font-weight:600}
+#t{flex:1;accent-color:var(--accent)}
+#tl{font-variant-numeric:tabular-nums;min-width:64px;text-align:right;color:var(--accent);font-weight:600}
+main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 20px}
+@media (max-width:900px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.card h2{margin:0 0 2px;font-size:16px}
+.card .desc{color:var(--dim);font-size:12px;min-height:18px}
+.pick{display:flex;gap:8px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}
+canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#060606}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.stat{background:var(--panel2);border-radius:6px;padding:6px 8px}
+.stat .k{color:var(--dim);font-size:11px}
+.stat .v{font-size:18px;font-weight:650;font-variant-numeric:tabular-nums}
+.v.good{color:var(--good)}.v.bad{color:var(--bad)}
+.legend{padding:0 20px 8px;color:var(--dim);font-size:12px;display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+.ramp{width:90px;height:10px;border-radius:3px;background:linear-gradient(90deg,#1b1300,#7a4b00,#ffb000,#ff3b1f)}
+details{margin:0 20px 24px;color:var(--dim);font-size:13px}
+details summary{cursor:pointer;color:var(--ink)}
+.note{color:var(--dim);font-size:11px;margin-top:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>V2 replay · <b>what the drones believed</b></h1>
+  <div class="sub">Real ArduPilot SITL flight paths. The coloured squares are each drone's probability map ("is this square burning?").</div>
+</header>
+<div class="bar">
+  <label>Scenario <select id="scn"></select></label>
+  <div class="presets" id="presets"></div>
+  <div class="play"><button id="play">▶ Play</button>
+    <select id="speed"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
+    <input id="t" type="range" min="0" max="600" step="1" value="0"><span id="tl">0 s</span></div>
+</div>
+<div class="legend">
+  <span><span class="ramp sw" style="width:60px"></span>belief 0 → 1</span>
+  <span><span class="sw" style="background:var(--fire)"></span>burning (truth)</span>
+  <span><span class="sw" style="border:2px solid #fff"></span>where the fire started</span>
+  <span><span class="sw" style="background:#2b2b2b"></span>flown over</span>
+  <span><span class="sw" style="background:var(--accent);border-radius:50%"></span>UAV 1</span>
+  <span><span class="sw" style="background:var(--u2);border-radius:50%"></span>UAV 2</span>
+  <span>rings: detection (<b style="color:var(--good)">true</b> / <b style="color:var(--bad)">false</b>)</span>
+</div>
+<main id="main"></main>
+<details>
+  <summary>How to read this, and what is real</summary>
+  <p>Flight paths are the SITL vehicles' own GPS messages (1 per second, no smoothing). The fire is the simulator's cellular automaton,
+  which the drones never see; they only see rendered camera frames and run the detector on them. The coloured squares are the belief each
+  drone's planner actually held, as logged during the run. A drone diverts to a square when its belief reaches 0.5.
+  "V1 rule" runs have no map: any detection pulled the drone. "Private maps" = each drone uses only its own camera;
+  "shared map" = both drones' frames feed both maps. Single runs are examples, not results; the averaged results are in
+  docs/experiments/level3_v2.md and level3_multi.md.</p>
+  <p id="qc"></p>
+</details>
+<script>
+const DATA = /*__DATA__*/null;
+const RUNS = DATA.runs;
+const byId = Object.fromEntries(RUNS.map(r => [r.id, r]));
+const scns = [...new Set(RUNS.map(r => r.scenario))].sort();
+const PRESETS = [
+  ["V1 rule vs V2 map · Model B", "B2s0", "B2s0m"],
+  ["Private vs shared map · 2 UAVs · Model B", "B2s0I", "B2s0S"],
+  ["Patrol vs shared map · 2 UAVs", "patrol2", "B2s0S"],
+  ["Model A vs Model B · shared map", "A0S", "B2s0S"],
+  ["1 UAV vs 2 UAVs · Model B map", "B2s0m", "B2s0S"],
+];
+const COL = {"1": "#ffd400", "2": "#36d6ff"};
+let T = 0, playing = false, last = null;
+const panels = [mkPanel(0), mkPanel(1)];
+
+// belief snapshots per run+sys: [{t, m: Map(cell->p)}]
+function snaps(run, sys) {
+  run._s = run._s || {};
+  if (run._s[sys]) return run._s[sys];
+  const out = [];
+  for (const [t, i, j, p] of run.belief[sys] || []) {
+    let s = out[out.length - 1];
+    if (!s || t - s.t > 0.6) { s = {t, m: new Map()}; out.push(s); }
+    s.m.set(i * 100 + j, p);
+  }
+  return run._s[sys] = out;
+}
+function at(arr, t, key) { let lo = 0, hi = arr.length - 1, k = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (key(arr[m]) <= t) { k = m; lo = m + 1; } else hi = m - 1; } return k; }
+function heat(p) {
+  const s = [[0, [27, 19, 0]], [0.33, [122, 75, 0]], [0.66, [255, 176, 0]], [1, [255, 59, 31]]];
+  for (let k = 1; k < s.length; k++) if (p <= s[k][0]) { const [a, ca] = s[k - 1], [b, cb] = s[k], f = (p - a) / (b - a);
+    return `rgb(${ca.map((c, x) => Math.round(c + f * (cb[x] - c))).join(",")})`; }
+  return "rgb(255,59,31)";
+}
+
+function mkPanel(k) {
+  const el = document.createElement("section"); el.className = "card";
+  el.innerHTML = `<h2></h2><div class="desc"></div><div class="pick"><select class="run"></select>
+    <span class="mapsel"></span></div><canvas width="720" height="720"></canvas>
+    <div class="stats"></div><div class="note"></div>`;
+  document.getElementById("main").appendChild(el);
+  const p = {el, cv: el.querySelector("canvas"), sel: el.querySelector(".run"), map: "max"};
+  p.sel.onchange = () => { p.arm = p.sel.value; refresh(); };
+  return p;
+}
+function runFor(p) { return byId[`${p.arm.match(/[IS]$|^patrol2$/) ? "mu" : "v2"}-${p.arm}-${scn.value}`]; }
+
+function fillSelects() {
+  const arms = [...new Set(RUNS.filter(r => r.scenario == scn.value).map(r => r.arm))];
+  for (const p of panels) {
+    p.sel.innerHTML = arms.map(a => { const r = RUNS.find(x => x.arm == a); return `<option value="${a}">${r.label}</option>`; }).join("");
+    if (!arms.includes(p.arm)) p.arm = arms[Math.min(panels.indexOf(p), arms.length - 1)];
+    p.sel.value = p.arm;
+  }
+}
+
+function draw(p) {
+  const r = runFor(p), cv = p.cv, g = cv.getContext("2d"), W = cv.width, pad = 6, S = W - 2 * pad;
+  g.clearRect(0, 0, W, W);
+  if (!r) { g.fillStyle = "#777"; g.font = "20px sans-serif"; g.fillText("run not available", 40, 60); return; }
+  const N = r.N, c = S / N, X = i => pad + i * c, Y = j => pad + (N - 1 - j) * c;
+  const sys = Object.keys(r.traj || {}).sort();
+  // belief
+  const bel = new Map();
+  const use = p.map === "max" ? Object.keys(r.belief) : [p.map];
+  for (const s of use) { const ss = snaps(r, s), k = at(ss, T, x => x.t); if (k < 0) continue;
+    for (const [cell, v] of ss[k].m) bel.set(cell, Math.max(bel.get(cell) || 0, v)); }
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const v = r.visits[`${i},${j}`], b = bel.get(i * 100 + j) || 0;
+    g.fillStyle = b >= 0.02 ? heat(b) : (v !== undefined && v <= T ? "#2b2b2b" : "#121212");
+    g.fillRect(X(i) + 1, Y(j) + 1, c - 2, c - 2);
+    if (b >= 0.5) { g.strokeStyle = "#fff"; g.setLineDash([6, 4]); g.lineWidth = 2; g.strokeRect(X(i) + 4, Y(j) + 4, c - 8, c - 8); g.setLineDash([]); }
+  }
+  // fire (truth)
+  for (const [i, j, t0] of r.fire) if (t0 <= T) {
+    const m = c * 0.32; g.fillStyle = "#ff5722"; g.fillRect(X(i) + m, Y(j) + m, c - 2 * m, c - 2 * m);
+    g.strokeStyle = "#000"; g.lineWidth = 3; g.strokeRect(X(i) + m, Y(j) + m, c - 2 * m, c - 2 * m);
+  }
+  if (r.ign) { g.strokeStyle = "#fff"; g.lineWidth = 3; g.strokeRect(X(r.ign[0]) + 1.5, Y(r.ign[1]) + 1.5, c - 3, c - 3); }
+  // detections (rings fading over 6 s)
+  for (const [t, s, i, j, conf, ok] of r.dets) { if (t > T || T - t > 6) continue;
+    const a = 1 - (T - t) / 6; g.strokeStyle = ok ? `rgba(53,208,127,${a})` : `rgba(244,86,74,${a})`; g.lineWidth = 3;
+    g.beginPath(); g.arc(X(i) + c / 2, Y(j) + c / 2, c * (0.22 + 0.25 * (1 - a)), 0, 7); g.stroke(); }
+  // UAVs
+  const half = r.side_m / 2, px = e => pad + (e + half) / r.side_m * S, py = n => pad + S - (n + half) / r.side_m * S;
+  for (const s of sys) {
+    const tr = r.traj[s], k = at(tr, T, x => x[0]); if (k < 0) continue;
+    g.strokeStyle = COL[s] || "#fff"; g.globalAlpha = 0.55; g.lineWidth = 2.5; g.beginPath();
+    for (let q = Math.max(0, k - 90); q <= k; q++) { const [, n, e] = tr[q]; q === Math.max(0, k - 90) ? g.moveTo(px(e), py(n)) : g.lineTo(px(e), py(n)); }
+    g.stroke(); g.globalAlpha = 1;
+    const [, n, e, , h] = tr[k], x = px(e), y = py(n);
+    g.shadowColor = COL[s]; g.shadowBlur = 16; g.fillStyle = COL[s]; g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); g.shadowBlur = 0;
+    if (h !== null) { const a = h * Math.PI / 180; g.strokeStyle = COL[s]; g.lineWidth = 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + 22 * Math.sin(a), y - 22 * Math.cos(a)); g.stroke(); }
+    g.fillStyle = "#000"; g.font = "bold 11px sans-serif"; g.textAlign = "center"; g.fillText(s, x, y + 4);
+  }
+}
+
+function stats(p) {
+  const r = runFor(p), box = p.el.querySelector(".stats");
+  if (!r) { box.innerHTML = ""; return; }
+  const ign = r.ign ? r.visits[`${r.ign[0]},${r.ign[1]}`] : undefined;
+  const reached = ign !== undefined && ign <= T;
+  const fd = r.dets.filter(d => d[0] <= T && !d[5]).length, td = r.dets.filter(d => d[0] <= T && d[5]).length;
+  const cov = Object.values(r.visits).filter(t => t <= T).length / (r.N * r.N);
+  let b50 = null;
+  for (const s of Object.keys(r.belief)) for (const [t, i, j, pp] of r.belief[s]) if (r.ign && i == r.ign[0] && j == r.ign[1] && pp >= 0.5) { b50 = b50 === null ? t : Math.min(b50, t); break; }
+  box.innerHTML = [
+    ["fire reached", reached ? `${Math.round(ign)} s` : (ign !== undefined ? "…" : "not in 600 s"), reached ? "good" : ""],
+    ["belief ≥ 0.5 at fire", r.planner === "map" ? (b50 !== null && b50 <= T ? `${Math.round(b50)} s` : "…") : "no map", ""],
+    ["true / false detections", `${td} / ${fd}`, fd > 20 ? "bad" : ""],
+    ["coverage", `${Math.round(cov * 100)}%`, ""]].map(([k, v, c]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v ${c}">${v}</div></div>`).join("");
+}
+
+function refresh() {
+  for (const p of panels) {
+    const r = runFor(p);
+    p.el.querySelector("h2").textContent = r ? r.label : p.arm;
+    p.el.querySelector(".desc").textContent = r ? `${r.desc}${r.threshold != null ? ` · detector threshold ${r.threshold}` : ""}${r.planner === "reactive" && Object.keys(r.belief).length ? " · squares show V1 evidence (max confidence, 20 s), not a probability" : ""}` : "";
+    const ms = p.el.querySelector(".mapsel");
+    const sys = r ? Object.keys(r.belief).sort() : [];
+    ms.innerHTML = sys.length > 1 ? ["max", ...sys].map(s => `<button data-m="${s}" class="${p.map == s ? "on" : ""}">${s === "max" ? "both maps (max)" : "UAV " + s + "'s map"}</button>`).join("") : "";
+    ms.querySelectorAll("button").forEach(b => b.onclick = () => { p.map = b.dataset.m; refresh(); });
+    if (!sys.includes(p.map)) p.map = "max";
+    const q = r && r.align_qc ? `path/fog alignment: median ${r.align_qc.median_abs_s} s over ${r.align_qc.cells} cells` : "";
+    p.el.querySelector(".note").textContent = [r && r.id, q, ...(r ? r.missing : [])].filter(Boolean).join(" · ");
+    draw(p); stats(p);
+  }
+  document.getElementById("tl").textContent = `${Math.round(T)} s`;
+  document.getElementById("t").value = T;
+  for (const b of document.querySelectorAll("#presets button")) b.classList.toggle("on", b.dataset.a == panels[0].arm && b.dataset.b == panels[1].arm);
+}
+
+const scn = document.getElementById("scn");
+scn.innerHTML = scns.map(s => `<option>${s}</option>`).join("");
+scn.onchange = () => { fillSelects(); refresh(); };
+document.getElementById("presets").innerHTML = PRESETS.filter(([, a, b]) => RUNS.some(r => r.arm == a) && RUNS.some(r => r.arm == b))
+  .map(([l, a, b]) => `<button data-a="${a}" data-b="${b}">${l}</button>`).join("");
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { panels[0].arm = b.dataset.a; panels[1].arm = b.dataset.b; fillSelects(); refresh(); });
+document.getElementById("t").oninput = e => { T = +e.target.value; refresh(); };
+document.getElementById("play").onclick = () => { playing = !playing; last = null; document.getElementById("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; if (playing) requestAnimationFrame(tick); };
+function tick(ts) { if (!playing) return; if (last !== null) { T = Math.min(600, T + (ts - last) / 1000 * +document.getElementById("speed").value); }
+  last = ts; refresh(); if (T >= 600) { playing = false; document.getElementById("play").textContent = "▶ Play"; return; } requestAnimationFrame(tick); }
+// deep links: #s=<scenario>&a=<left arm>&b=<right arm>&t=<seconds>, e.g. #s=2001&a=B2s0I&b=B2s0S&t=200
+const H = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map(kv => kv.split("=")));
+if (H.s && scns.map(String).includes(H.s)) scn.value = H.s;
+const firstPreset = document.querySelector("#presets button");
+fillSelects();
+if (firstPreset) firstPreset.click(); else refresh();
+if (H.a) panels[0].arm = H.a;
+if (H.b) panels[1].arm = H.b;
+if (H.t) T = Math.min(600, +H.t);
+fillSelects(); refresh();
+</script>
+</body>
+</html>

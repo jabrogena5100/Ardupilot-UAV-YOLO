@@ -102,6 +102,26 @@ class TestDetectorService(unittest.TestCase):
             srv.server_close()
 
 
+class TestReplayAlignment(unittest.TestCase):
+    def test_dataflash_clock_fit_recovers_drift(self):
+        from dashboard import replay_v2_build as RB
+        N, cell, half = 10, 160.9344, 804.672
+        seq, fog = [], {}
+        for k in range(6000):                              # 10 Hz; a UAV sweeping east along row j=0, log clock = (fog t - 7) / 1.05
+            t_fog = k / 10.0
+            e = -half + 0.2 * k
+            seq.append(((t_fog - 7.0) / 1.05 + 1e9, -half + 80.0, e, 120.0, 90.0))
+            i = int((e + half) // cell)
+            if 0 <= i < N and (i, 0) not in fog:
+                fog[(i, 0)] = (t_fog, 1)
+        traj, qc = RB.fitted_dataflash({1: seq}, fog, N, cell, half)
+        self.assertAlmostEqual(qc["1"]["rate"], 1.05, places=3)
+        self.assertLess(qc["1"]["max_abs_s"], 0.6)
+        t100 = min(traj["1"], key=lambda r: abs(r[0] - 100.0))
+        self.assertAlmostEqual(t100[0], 100.0, delta=0.15)
+        self.assertAlmostEqual(t100[2], -half + 200.0, delta=1.0)     # position at fog t=100 s is where the UAV was then
+
+
 class TestPlan(unittest.TestCase):
     def test_arms_differ_only_in_planner_and_model(self):
         from eval import level3_multi as M
