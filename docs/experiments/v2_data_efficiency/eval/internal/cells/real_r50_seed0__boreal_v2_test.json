@@ -1,0 +1,182 @@
+{
+  "cell": "real_r50_seed0__boreal_v2_test",
+  "model": "real_r50_seed0",
+  "train_domain": "real",
+  "dataset": "boreal_v2_test",
+  "checkpoint": "/root/v2_eval/ckpt/real_r50_seed0.pt",
+  "checkpoint_sha256": "4b93aaa1d4cf3bf4104defa84965df0b41354ed6bc642f265ab3d13cfc0ff4f9",
+  "checkpoint_pinned": true,
+  "dataset_n_images": 744,
+  "dataset_filelist_sha256": "9fa6dbc1d0eb9fa437e989be29afadc9a459f7850502f1c18c350379afcddc8f",
+  "settings": {
+    "imgsz": 640,
+    "conf": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 300,
+    "batch": 32,
+    "seed": 0,
+    "report_conf": [
+      0.25
+    ]
+  },
+  "git": {
+    "commit": "3bcc7ac99a132e104d9179a7002f4fcb7b514cf0",
+    "eval_sim_synthgen_dirty": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.1.2",
+    "ultralytics": "8.4.173",
+    "torch": "2.8.0+cu128"
+  },
+  "argv": [
+    "/tmp/repo/eval/run_matrix.py",
+    "--config",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal.yaml",
+    "--out",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal",
+    "--bootstrap",
+    "1000",
+    "--var",
+    "BOREAL_V2_SPLIT=/root/v2_eval/boreal_v2",
+    "--var",
+    "SYNTH_ROOT=/root/v2_eval/synth",
+    "--var",
+    "RUNS=/workspace/runs"
+  ],
+  "predictions_file": "real_r50_seed0__boreal_v2_test.json.gz",
+  "metrics": {
+    "n_images": 744,
+    "n_positive_images": 679,
+    "n_negative_images": 65,
+    "n_gt_boxes": 690,
+    "n_predictions": 3961,
+    "mAP50": 0.8872334489676104,
+    "mAP50-95": 0.5248177000381659,
+    "AP50_by_class": {
+      "0": 0.8872334489676104
+    },
+    "max_f1": {
+      "conf_threshold": 0.5755410194396973,
+      "tp": 615,
+      "fp": 87,
+      "fn": 75,
+      "precision": 0.8760683760683761,
+      "recall": 0.8913043478260869,
+      "false_negative_rate": 0.10869565217391304,
+      "false_discovery_rate": 0.12393162393162394,
+      "fp_per_image": 0.11693548387096774,
+      "mean_conf_tp": 0.8039127816029681,
+      "mean_conf_fp": 0.7262041452287258,
+      "image_fp_rate_on_empty": 0.03076923076923077,
+      "image_detection_rate_on_positive": 0.9057437407952872,
+      "loc_mean_iou_tp": 0.7872390107027827,
+      "loc_median_iou_tp": 0.8169328992609234,
+      "f1": 0.8836206896551724
+    },
+    "at_conf": {
+      "0.25": {
+        "conf_threshold": 0.25,
+        "tp": 620,
+        "fp": 182,
+        "fn": 70,
+        "precision": 0.773067331670823,
+        "recall": 0.8985507246376812,
+        "false_negative_rate": 0.10144927536231885,
+        "false_discovery_rate": 0.22693266832917705,
+        "fp_per_image": 0.2446236559139785,
+        "mean_conf_tp": 0.8010350527782594,
+        "mean_conf_fp": 0.5795577289638939,
+        "image_fp_rate_on_empty": 0.26153846153846155,
+        "image_detection_rate_on_positive": 0.9131075110456554,
+        "loc_mean_iou_tp": 0.7863579407451283,
+        "loc_median_iou_tp": 0.8164589491670741
+      }
+    },
+    "loc_center_err_diag_mean": 0.0625171709564146,
+    "recall_by_edge_touch": {
+      "edge_touching": {
+        "n_gt": 148,
+        "recall": 0.9594594594594594,
+        "conf_threshold": 0.25
+      },
+      "not_edge_touching": {
+        "n_gt": 542,
+        "recall": 0.8819188191881919,
+        "conf_threshold": 0.25
+      }
+    },
+    "bootstrap": {
+      "n_resamples": 1000,
+      "seed": 0,
+      "conf_threshold": 0.25,
+      "level": 0.95,
+      "unit": "image",
+      "point": {
+        "mAP50": 0.8872334489676104,
+        "mAP50-95": 0.5248177000381659,
+        "precision": 0.773067331670823,
+        "recall": 0.8985507246376812,
+        "fp_per_image": 0.2446236559139785
+      },
+      "ci": {
+        "mAP50": [
+          0.8569193596703572,
+          0.9134763536061307
+        ],
+        "mAP50-95": [
+          0.49990428318938523,
+          0.550578767973514
+        ],
+        "precision": [
+          0.7490773767441011,
+          0.796895712295101
+        ],
+        "recall": [
+          0.8670415708033096,
+          0.9228656833653343
+        ],
+        "fp_per_image": [
+          0.21370967741935484,
+          0.2768817204301075
+        ]
+      }
+    },
+    "bootstrap_cluster": {
+      "n_resamples": 1000,
+      "seed": 0,
+      "conf_threshold": 0.25,
+      "level": 0.95,
+      "unit": "cluster (8 clusters)",
+      "point": {
+        "mAP50": 0.8872334489676104,
+        "mAP50-95": 0.5248177000381659,
+        "precision": 0.773067331670823,
+        "recall": 0.8985507246376812,
+        "fp_per_image": 0.2446236559139785
+      },
+      "ci": {
+        "mAP50": [
+          0.7832568805710863,
+          0.9481703271358538
+        ],
+        "mAP50-95": [
+          0.39210668575288476,
+          0.6239312949536309
+        ],
+        "precision": [
+          0.6932102589109792,
+          0.8449671372930866
+        ],
+        "recall": [
+          0.8078460471251819,
+          0.9447795960913719
+        ],
+        "fp_per_image": [
+          0.1553651543261933,
+          0.31804115088658413
+        ]
+      }
+    }
+  }
+}

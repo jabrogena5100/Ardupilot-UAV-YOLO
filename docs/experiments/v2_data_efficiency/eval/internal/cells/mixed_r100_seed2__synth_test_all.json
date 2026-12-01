@@ -1,0 +1,146 @@
+{
+  "cell": "mixed_r100_seed2__synth_test_all",
+  "model": "mixed_r100_seed2",
+  "train_domain": "mixed",
+  "dataset": "synth_test_all",
+  "checkpoint": "/root/v2_eval/ckpt/mixed_r100_seed2.pt",
+  "checkpoint_sha256": "e83d10b808378f15853b8856a754aace6ec170b15d15cf85d7418ffe867a1a3c",
+  "checkpoint_pinned": true,
+  "dataset_n_images": 1051,
+  "dataset_filelist_sha256": "893d17ed7eb396bb0fe9b1e2026d0f162d0a96b7f3f244c8cde30a8db536dae2",
+  "settings": {
+    "imgsz": 640,
+    "conf": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 300,
+    "batch": 32,
+    "seed": 0,
+    "report_conf": [
+      0.25
+    ]
+  },
+  "git": {
+    "commit": "3bcc7ac99a132e104d9179a7002f4fcb7b514cf0",
+    "eval_sim_synthgen_dirty": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.1.2",
+    "ultralytics": "8.4.173",
+    "torch": "2.8.0+cu128"
+  },
+  "argv": [
+    "/tmp/repo/eval/run_matrix.py",
+    "--config",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal.yaml",
+    "--out",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal",
+    "--bootstrap",
+    "1000",
+    "--var",
+    "BOREAL_V2_SPLIT=/root/v2_eval/boreal_v2",
+    "--var",
+    "SYNTH_ROOT=/root/v2_eval/synth",
+    "--var",
+    "RUNS=/workspace/runs"
+  ],
+  "predictions_file": "mixed_r100_seed2__synth_test_all.json.gz",
+  "metrics": {
+    "n_images": 1051,
+    "n_positive_images": 701,
+    "n_negative_images": 350,
+    "n_gt_boxes": 701,
+    "n_predictions": 3100,
+    "mAP50": 0.994898859630935,
+    "mAP50-95": 0.9451887455460684,
+    "AP50_by_class": {
+      "0": 0.994898859630935
+    },
+    "max_f1": {
+      "conf_threshold": 0.6843929886817932,
+      "tp": 700,
+      "fp": 3,
+      "fn": 1,
+      "precision": 0.9957325746799431,
+      "recall": 0.9985734664764622,
+      "false_negative_rate": 0.0014265335235378032,
+      "false_discovery_rate": 0.004267425320056899,
+      "fp_per_image": 0.0028544243577545195,
+      "mean_conf_tp": 0.9068126104559218,
+      "mean_conf_fp": 0.7776920000712076,
+      "image_fp_rate_on_empty": 0.0,
+      "image_detection_rate_on_positive": 0.9985734664764622,
+      "loc_mean_iou_tp": 0.9517936959952745,
+      "loc_median_iou_tp": 0.9658233247298107,
+      "f1": 0.9971509971509971
+    },
+    "at_conf": {
+      "0.25": {
+        "conf_threshold": 0.25,
+        "tp": 701,
+        "fp": 6,
+        "fn": 0,
+        "precision": 0.9915134370579916,
+        "recall": 1.0,
+        "false_negative_rate": 0.0,
+        "false_discovery_rate": 0.008486562942008486,
+        "fp_per_image": 0.005708848715509039,
+        "mean_conf_tp": 0.9060066652280968,
+        "mean_conf_fp": 0.6262499938408533,
+        "image_fp_rate_on_empty": 0.0,
+        "image_detection_rate_on_positive": 1.0,
+        "loc_mean_iou_tp": 0.9517068237920374,
+        "loc_median_iou_tp": 0.9657675584050767
+      }
+    },
+    "loc_center_err_diag_mean": 0.010093362583985098,
+    "recall_by_edge_touch": {
+      "edge_touching": {
+        "n_gt": 542,
+        "recall": 1.0,
+        "conf_threshold": 0.25
+      },
+      "not_edge_touching": {
+        "n_gt": 159,
+        "recall": 1.0,
+        "conf_threshold": 0.25
+      }
+    },
+    "bootstrap": {
+      "n_resamples": 1000,
+      "seed": 0,
+      "conf_threshold": 0.25,
+      "level": 0.95,
+      "unit": "image",
+      "point": {
+        "mAP50": 0.994898859630935,
+        "mAP50-95": 0.9451887455460684,
+        "precision": 0.9915134370579916,
+        "recall": 1.0,
+        "fp_per_image": 0.005708848715509039
+      },
+      "ci": {
+        "mAP50": [
+          0.9946862924762905,
+          0.995
+        ],
+        "mAP50-95": [
+          0.935960862349445,
+          0.9518089519190777
+        ],
+        "precision": [
+          0.9831442845596742,
+          0.9985549654263528
+        ],
+        "recall": [
+          1.0,
+          1.0
+        ],
+        "fp_per_image": [
+          0.0009514747859181732,
+          0.011417697431018078
+        ]
+      }
+    }
+  }
+}

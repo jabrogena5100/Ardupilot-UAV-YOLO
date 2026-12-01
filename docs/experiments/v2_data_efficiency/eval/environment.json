@@ -1,0 +1,12 @@
+{
+ "ultralytics": "8.4.173",
+ "torch": "2.8.0+cu128",
+ "cuda": "12.8",
+ "gpus": [
+  "NVIDIA GeForce RTX 4090"
+ ],
+ "nproc": 128,
+ "git_commit": "3bcc7ac99a132e104d9179a7002f4fcb7b514cf0",
+ "python": "3.12.3",
+ "out": "/workspace/runs/v2_dataeff_try2/eval_rerun_1"
+}

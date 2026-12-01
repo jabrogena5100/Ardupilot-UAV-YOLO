@@ -72,6 +72,35 @@ allowlist, so the checkpoints download with the results.
 
 ---
 
-## Results
+## Results (evaluated 2026-12-01; generated tables in `docs/experiments/v2_data_efficiency/results.md`, `results.json`)
 
-(not yet run)
+Evaluation rerun completed in 72 min (job rc 0, internal and FASDD both rc 0, 26 models, 130 internal cells + 26 external cells).
+The references reproduce V1 exactly through this harness (Model B v2 Boreal test 0.899 ± 0.027, Model A 0.512 ± 0.095, FASDD 0.224 / 0.408).
+Real r10 has n = 2 seeds (seed 2 incomplete, excluded as recorded above).
+
+**Primary: Boreal v2 test mAP50, mean ± SD over seeds**
+
+| real data | real only | real + 3,479 synthetic | mixed - real (paired) | pre-registered reading |
+|---|---|---|---|---|
+| 0% | - | 0.512 ± 0.095 (Model A) | | reference |
+| r10 (2 clips, 417 frames) | 0.525 ± 0.082 (n=2) | **0.855 ± 0.025** | +0.334 | mixed better |
+| r25 (5 clips, 961) | 0.870 ± 0.016 | **0.943 ± 0.004** | +0.073 | mixed better |
+| r50 (9 clips, 1,773) | 0.904 ± 0.019 | **0.954 ± 0.003** | +0.050 | mixed better |
+| r100 (18 clips, 3,462) | 0.899 ± 0.027 (Model B v2) | 0.889 ± 0.016 | -0.010 | no clear difference |
+
+**Secondary**
+- Empty Boreal frames with a false box at 0.25: real r10 43% vs mixed r10 4%; real r50 15% vs mixed 2%; r25 and r100 no clear difference.
+- Synthetic test mAP50: every mixed model 0.995 (they keep Model A's in-domain skill); real-only 0.26-0.64.
+- FASDD smoke-positive (external, exploratory): mixed better than real at every fraction (+0.12 to +0.23). Mixed r100 0.348 vs Model B 0.224;
+  Model A alone is still highest on FASDD (0.408).
+
+**Reading.** By the pre-registered rule, adding the synthetic images helps clearly when real footage is scarce (r10, r25, r50) and makes no
+clear difference once all 18 real clips are used. Adding them also cut seed-to-seed spread 3-6x at r10-r50. With 10% of the real clips plus synthetic
+images, the model (0.855) comes within 0.05 of Model B trained on all real clips (0.899). At full data, the mixed model ("Model C") matches
+Model B on Boreal while keeping synthetic-domain skill and doing better on FASDD.
+
+**Caveats.** The 8 test clips make intervals wide: clip-clustered 95% bootstrap for seed 0, real r10 [0.29, 0.82] vs mixed r10
+[0.77, 0.94]; for r50/r25 the per-seed intervals overlap, so the seed consistency (rule) is the evidence, not separation of intervals.
+The results are not monotone in real data (r50 >= r100 in both conditions), which shows that clip composition matters as much as
+quantity on this test set; r10 is one fixed draw of 2 clips. Equal compute means r10 runs used many more epochs (830 real / 89 mixed).
+Checkpoints: `models/MODELS.md` (V2 data-efficiency section); local copies in `local_data/v2_dataeff/eval1/` (not committed).

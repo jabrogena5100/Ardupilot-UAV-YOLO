@@ -129,3 +129,35 @@ RTX 4090 (secure, US-IL-1). Checkpoint = Ultralytics `best.pt` by fitness on the
 | `real_boreal_v2_best_seed2.pt` | 2 | `/workspace/runs/boreal_v2_try4/real_boreal_v2_seed2/` | `c4d443a8af919c6b00e4319b117a5dfbe90bd8b29750c75e3970a9389ae097ef` |
 
 Per-run config, args and results.csv: `docs/experiments/boreal_v2/results/training/`. Aborted attempts (`boreal_v2`, `boreal_v2_try2`, seed 1 of `boreal_v2_try3`) left partial run directories on the volume; they hold no accepted checkpoint and must not be cited.
+
+## V2 data-efficiency checkpoints (2026-12-01, not part of the V1 registry)
+
+Trained by `eval/runpod/v2_data_efficiency_job.py` (attempt `v2_dataeff_try2`, commit bee3f0a), design and results in
+`docs/experiments/v2_data_efficiency.md`. Volume: `/workspace/runs/v2_dataeff_try2/train/<name>/<name>.pt`; local copies in
+`local_data/v2_dataeff/eval1/`. `real_r10_seed2` was incomplete and has no registered checkpoint. Real r100 = Model B v2 seeds.
+
+| name | train data | sha256 |
+|---|---|---|
+| real_r100_seed0 | Boreal subset only (r100) | `090c0f4cbe2718d2b084a41b8a3736fa27b673bc66b20c64672b13c83c299a05` |
+| real_r100_seed1 | Boreal subset only (r100) | `5a9616cefddd3bca6eccf31d0691f7b1a2fadb572f84cf7948c85296644e9388` |
+| real_r100_seed2 | Boreal subset only (r100) | `c4d443a8af919c6b00e4319b117a5dfbe90bd8b29750c75e3970a9389ae097ef` |
+| mixed_r100_seed1 | Boreal subset + synth_smoke_v1 train (r100) | `cff13f08714167c871eca7b108e8f95bd30b8fd3f2ab5f9e16f0e315ecb4de73` |
+| mixed_r100_seed0 | Boreal subset + synth_smoke_v1 train (r100) | `c4f8f7a517367de07a765706cb1ceb0a098cc6d9c8384b0824b67a7a4b03fd82` |
+| mixed_r100_seed2 | Boreal subset + synth_smoke_v1 train (r100) | `e83d10b808378f15853b8856a754aace6ec170b15d15cf85d7418ffe867a1a3c` |
+| mixed_r50_seed0 | Boreal subset + synth_smoke_v1 train (r50) | `3e307ad3312f6baaf88514468418e720c85d9074eacd4f9f1d98c318f8360f9d` |
+| mixed_r50_seed1 | Boreal subset + synth_smoke_v1 train (r50) | `2428c0d0ee2c4b66a6ab1da65e9a7a3c67952b95ac66fedf474db6fd2275cd1b` |
+| mixed_r50_seed2 | Boreal subset + synth_smoke_v1 train (r50) | `2431688ebe6133fb80c197620a3f0b75f8292bb18620a3e65b4063038b75ed2c` |
+| mixed_r25_seed0 | Boreal subset + synth_smoke_v1 train (r25) | `6c54e754e98a5774cde7e2697efede2b391ce45806343859082129f69a2422a2` |
+| mixed_r25_seed1 | Boreal subset + synth_smoke_v1 train (r25) | `fd03be988f23fca594533507cad5693127b4595d36b8fd8898b1b906a864f476` |
+| mixed_r25_seed2 | Boreal subset + synth_smoke_v1 train (r25) | `34af71c7883f5e52ee4427f8063b57ad0f30ebc1f183842d88761637fb76b1c9` |
+| mixed_r10_seed0 | Boreal subset + synth_smoke_v1 train (r10) | `c7452c10f707bb5be021622d63cbbf2e10ee9006daaac4dfdb1709975477cae8` |
+| mixed_r10_seed1 | Boreal subset + synth_smoke_v1 train (r10) | `861e5d6a8c4c13670e6add82dcf8f169a70ec11825a817b6f3ff05f74a2a234d` |
+| mixed_r10_seed2 | Boreal subset + synth_smoke_v1 train (r10) | `3ceaec0ddcdf3c5cbbe65259fed1e0d5731e2e90bbecee06b8d94f297b3b21b4` |
+| real_r50_seed0 | Boreal subset only (r50) | `4b93aaa1d4cf3bf4104defa84965df0b41354ed6bc642f265ab3d13cfc0ff4f9` |
+| real_r50_seed1 | Boreal subset only (r50) | `7ff3c0368745c1429b5d9dd605eb136f9f524e21d461402394c393d1aaeaabe5` |
+| real_r50_seed2 | Boreal subset only (r50) | `cecda22a9bf3f810523406cd96e199cc23c3ea6dda00bdb5f9d89950ed91275b` |
+| real_r25_seed0 | Boreal subset only (r25) | `0e009bfc389c7108996384ecd127660960aeed3b158aa2decbfeccfa84972bbf` |
+| real_r25_seed1 | Boreal subset only (r25) | `e113423a1d93804feb62e0c1367863b28816766a6e155e01fda514f67de893c9` |
+| real_r25_seed2 | Boreal subset only (r25) | `8256d5bed99067fc6f0fd4622e523219784b2dc60445e39d17ed4457afbdfb47` |
+| real_r10_seed0 | Boreal subset only (r10) | `8cad8bacb75c50d2b915c191d220182d15711b20197fdea4297c639a19a8ec80` |
+| real_r10_seed1 | Boreal subset only (r10) | `878e54c026d69e04748e0defa30a456d1cd6a33e7ffd79d2582246e1888eca49` |

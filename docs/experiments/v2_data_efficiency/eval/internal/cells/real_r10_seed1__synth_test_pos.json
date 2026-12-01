@@ -1,0 +1,146 @@
+{
+  "cell": "real_r10_seed1__synth_test_pos",
+  "model": "real_r10_seed1",
+  "train_domain": "real",
+  "dataset": "synth_test_pos",
+  "checkpoint": "/root/v2_eval/ckpt/real_r10_seed1.pt",
+  "checkpoint_sha256": "878e54c026d69e04748e0defa30a456d1cd6a33e7ffd79d2582246e1888eca49",
+  "checkpoint_pinned": true,
+  "dataset_n_images": 701,
+  "dataset_filelist_sha256": "487ecc6146b2b99be2b396830bbdb88768972f0adfc989c26b4d7da0627b576b",
+  "settings": {
+    "imgsz": 640,
+    "conf": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 300,
+    "batch": 32,
+    "seed": 0,
+    "report_conf": [
+      0.25
+    ]
+  },
+  "git": {
+    "commit": "3bcc7ac99a132e104d9179a7002f4fcb7b514cf0",
+    "eval_sim_synthgen_dirty": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.1.2",
+    "ultralytics": "8.4.173",
+    "torch": "2.8.0+cu128"
+  },
+  "argv": [
+    "/tmp/repo/eval/run_matrix.py",
+    "--config",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal.yaml",
+    "--out",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_internal",
+    "--bootstrap",
+    "1000",
+    "--var",
+    "BOREAL_V2_SPLIT=/root/v2_eval/boreal_v2",
+    "--var",
+    "SYNTH_ROOT=/root/v2_eval/synth",
+    "--var",
+    "RUNS=/workspace/runs"
+  ],
+  "predictions_file": "real_r10_seed1__synth_test_pos.json.gz",
+  "metrics": {
+    "n_images": 701,
+    "n_positive_images": 701,
+    "n_negative_images": 0,
+    "n_gt_boxes": 701,
+    "n_predictions": 6170,
+    "mAP50": 0.2917513515576101,
+    "mAP50-95": 0.14486429653859983,
+    "AP50_by_class": {
+      "0": 0.2917513515576101
+    },
+    "max_f1": {
+      "conf_threshold": 0.6171839833259583,
+      "tp": 201,
+      "fp": 180,
+      "fn": 500,
+      "precision": 0.5275590551181102,
+      "recall": 0.2867332382310984,
+      "false_negative_rate": 0.7132667617689016,
+      "false_discovery_rate": 0.47244094488188976,
+      "fp_per_image": 0.25677603423680456,
+      "mean_conf_tp": 0.8352983098718064,
+      "mean_conf_fp": 0.7524945441219542,
+      "image_fp_rate_on_empty": null,
+      "image_detection_rate_on_positive": 0.2867332382310984,
+      "loc_mean_iou_tp": 0.7596565283532651,
+      "loc_median_iou_tp": 0.7760547146989258,
+      "f1": 0.37153419593345655
+    },
+    "at_conf": {
+      "0.25": {
+        "conf_threshold": 0.25,
+        "tp": 241,
+        "fp": 474,
+        "fn": 460,
+        "precision": 0.33706293706293705,
+        "recall": 0.3437945791726106,
+        "false_negative_rate": 0.6562054208273894,
+        "false_discovery_rate": 0.6629370629370629,
+        "fp_per_image": 0.6761768901569187,
+        "mean_conf_tp": 0.7645185200257915,
+        "mean_conf_fp": 0.5357078752059977,
+        "image_fp_rate_on_empty": null,
+        "image_detection_rate_on_positive": 0.3437945791726106,
+        "loc_mean_iou_tp": 0.7426161888804934,
+        "loc_median_iou_tp": 0.7556124038759895
+      }
+    },
+    "loc_center_err_diag_mean": 0.0892398800374012,
+    "recall_by_edge_touch": {
+      "edge_touching": {
+        "n_gt": 542,
+        "recall": 0.4022140221402214,
+        "conf_threshold": 0.25
+      },
+      "not_edge_touching": {
+        "n_gt": 159,
+        "recall": 0.14465408805031446,
+        "conf_threshold": 0.25
+      }
+    },
+    "bootstrap": {
+      "n_resamples": 1000,
+      "seed": 0,
+      "conf_threshold": 0.25,
+      "level": 0.95,
+      "unit": "image",
+      "point": {
+        "mAP50": 0.2917513515576101,
+        "mAP50-95": 0.14486429653859983,
+        "precision": 0.33706293706293705,
+        "recall": 0.3437945791726106,
+        "fp_per_image": 0.6761768901569187
+      },
+      "ci": {
+        "mAP50": [
+          0.2555866080679971,
+          0.33319399617952594
+        ],
+        "mAP50-95": [
+          0.12457977227229342,
+          0.1697097261713926
+        ],
+        "precision": [
+          0.30416290440738025,
+          0.37058012313836425
+        ],
+        "recall": [
+          0.30813124108416545,
+          0.38088445078459343
+        ],
+        "fp_per_image": [
+          0.6190798858773181,
+          0.738944365192582
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,106 @@
+{
+  "cell": "mixed_r25_seed0__fasdd_smoke_positive",
+  "model": "mixed_r25_seed0",
+  "train_domain": "mixed",
+  "dataset": "fasdd_smoke_positive",
+  "checkpoint": "/root/v2_eval/ckpt/mixed_r25_seed0.pt",
+  "checkpoint_sha256": "6c54e754e98a5774cde7e2697efede2b391ce45806343859082129f69a2422a2",
+  "checkpoint_pinned": true,
+  "dataset_n_images": 2149,
+  "dataset_filelist_sha256": "d496f4589d8fbe75b9f68b79d8e2a6097e6f2a89377fe6c4d391b66c02887e7b",
+  "settings": {
+    "imgsz": 640,
+    "conf": 0.001,
+    "nms_iou": 0.7,
+    "max_det": 300,
+    "batch": 1,
+    "seed": 0,
+    "report_conf": [
+      0.25
+    ]
+  },
+  "git": {
+    "commit": "3bcc7ac99a132e104d9179a7002f4fcb7b514cf0",
+    "eval_sim_synthgen_dirty": false
+  },
+  "versions": {
+    "python": "3.12.3",
+    "numpy": "2.1.2",
+    "ultralytics": "8.4.173",
+    "torch": "2.8.0+cu128"
+  },
+  "argv": [
+    "/tmp/repo/eval/run_matrix.py",
+    "--config",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_external.yaml",
+    "--out",
+    "/workspace/runs/v2_dataeff_try2/eval_rerun_1/eval_external",
+    "--var",
+    "EXTERNAL_ROOT=/root/v2_eval/ext",
+    "--var",
+    "BACKUPS=/nonexistent"
+  ],
+  "predictions_file": "mixed_r25_seed0__fasdd_smoke_positive.json.gz",
+  "metrics": {
+    "n_images": 2149,
+    "n_positive_images": 2149,
+    "n_negative_images": 0,
+    "n_gt_boxes": 2877,
+    "n_predictions": 16240,
+    "mAP50": 0.31698764737825985,
+    "mAP50-95": 0.1782178205587611,
+    "AP50_by_class": {
+      "0": 0.31698764737825985
+    },
+    "max_f1": {
+      "conf_threshold": 0.28379198908805847,
+      "tp": 910,
+      "fp": 782,
+      "fn": 1967,
+      "precision": 0.5378250591016549,
+      "recall": 0.31630170316301703,
+      "false_negative_rate": 0.683698296836983,
+      "false_discovery_rate": 0.46217494089834515,
+      "fp_per_image": 0.36389018147975805,
+      "mean_conf_tp": 0.7398417918236702,
+      "mean_conf_fp": 0.5741682962307235,
+      "image_fp_rate_on_empty": null,
+      "image_detection_rate_on_positive": 0.4178687761749651,
+      "loc_mean_iou_tp": 0.7994450880707074,
+      "loc_median_iou_tp": 0.8078135985845893,
+      "f1": 0.3983366163274239
+    },
+    "at_conf": {
+      "0.25": {
+        "conf_threshold": 0.25,
+        "tp": 923,
+        "fp": 862,
+        "fn": 1954,
+        "precision": 0.5170868347338936,
+        "recall": 0.3208202989224887,
+        "false_negative_rate": 0.6791797010775112,
+        "false_discovery_rate": 0.48291316526610645,
+        "fp_per_image": 0.40111679851093535,
+        "mean_conf_tp": 0.7332080959434241,
+        "mean_conf_fp": 0.5456531515945692,
+        "image_fp_rate_on_empty": null,
+        "image_detection_rate_on_positive": 0.4239181014425314,
+        "loc_mean_iou_tp": 0.7990123217753954,
+        "loc_median_iou_tp": 0.8077473393000457
+      }
+    },
+    "loc_center_err_diag_mean": 0.07518952798465424,
+    "recall_by_edge_touch": {
+      "edge_touching": {
+        "n_gt": 1824,
+        "recall": 0.4753289473684211,
+        "conf_threshold": 0.25
+      },
+      "not_edge_touching": {
+        "n_gt": 1053,
+        "recall": 0.05318138651471985,
+        "conf_threshold": 0.25
+      }
+    }
+  }
+}
