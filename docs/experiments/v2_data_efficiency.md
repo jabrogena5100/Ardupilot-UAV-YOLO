@@ -56,6 +56,20 @@ to the network volume). Attempt 2 (`v2_dataeff_try2`) trains on the pod's local 
 most important arms first (mixed r100, then mixed r50/r25/r10, then real r50/r25/r10), and stops STARTING trainings after 17.5 h so the
 evaluation always runs (hard timeout 20 h, worst case about $36). No protocol setting changed; attempt 1 produced no checkpoint.
 
+**Attempt 2 outcome (2026-11-30 05:39 to 2026-12-01 01:34 UTC, pod `bss6j84o2gbyvo`, commit bee3f0a):** 20 of 21 trainings completed
+the full equal-compute schedule. `real_r10_seed2` started last (15.8 h in) and was cut by the job's own training limit at epoch 661 of 830;
+it is **excluded** (incomplete), so real r10 has 2 seeds. Training on local disk ran at the expected speed (mixed ~4,300 s per run, real r10
+~12,000 s). Evaluation then ran at only ~2.6 images/s because each model re-read the test images from the network volume; after 5 of 26
+models the supervisor's 20 h hard timeout stopped the pod before export. Nothing was lost: checkpoints, training logs and
+`models_evaluated.json` were on the volume (read back with a short reader pod, `local_data/v2_dataeff/reader1/`). One further defect: the job
+listed the `.pt` checkpoints in the same export manifest as the results, and `results_server.py` refuses a whole manifest that names a
+blocked file, so even a timely fetch would have received nothing. Fixed by the evaluation-only rerun below.
+
+**Evaluation rerun (`eval/runpod/v2_dataeff_eval_job.py`, commit 3bcc7ac, pod `agj95tubc9c19m`, 1x RTX 4090 $0.89/h, hard timeout 5 h):**
+the same 26 models (hashes re-verified), the same harness, datasets and bootstrap, with the test sets and checkpoints copied to local disk
+first. Output in a new directory `eval_rerun_<n>/`; attempt-2 files are untouched. The checkpoint names are now on the server's opt-in
+allowlist, so the checkpoints download with the results.
+
 ---
 
 ## Results

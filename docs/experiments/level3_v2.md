@@ -1,6 +1,6 @@
 # Level 3 v2: probability-map planner vs the V1 reactive planner (pre-registration)
 
-Written 2026-11-30, **before any held-out V2 run**. Status: planned. Results will be appended below the line.
+Written 2026-11-30, **before any held-out V2 run**. Status: **complete**; results below the line (2026-12-01).
 
 ## What changes from the V1 final evaluation (`level3_final.md`)
 
@@ -44,6 +44,44 @@ the half-life and clamp, not removed).
 
 ---
 
-## Results
+## Results (run 2026-11-30 05:34 to 2026-12-01 02:00 UTC; analysed 2026-12-01)
 
-(not yet run)
+All 104 runs completed on the first attempt, strictly sequentially (`local_data/level3_v2/final/queue.log`). Generated tables:
+`docs/experiments/level3_v2/summary.md` (family means, all contrasts), `per_run.csv`, `contrasts.json`
+(`python3 eval/level3_v2_analyze.py --runs local_data/level3_v2/final/results --out docs/experiments/level3_v2`).
+Family value per scenario = mean of 3 seeds; times capped at 600 s are lower bounds; direction counts are over 4 ignition cells / 8 scenarios.
+
+| metric (mean over 8 scenarios) | baseline | A reactive | A map | B reactive | B map |
+|---|---|---|---|---|---|
+| first visit of ignition cell (s) | 197 | 231 | 219 | 435 | 320 |
+| ignition cell not visited by 600 s | 0/8 | 0/24 | 1/24 | 10/24 | 4/24 |
+| first true detection (s) | (no detector) | 154 | 158 | 251 | 177 |
+| coverage at 600 s | 22.0% | 19.2% | 17.1% | 16.3% | 15.8% |
+| false detection records per run | 0 | 0.54 | 0.21 | 50.3 | 35.3 |
+| time steered by false targets (HUD s) | 0 | 0 | 0 | 52.8 | 16.9 |
+| ignition-cell belief reaches 0.5 (s) | - | - | 207 | - | 381 |
+| never-burning cells pushed to p >= 0.5 per run | - | - | 0.04 | - | 0.58 |
+
+**Q1, harness fixes (descriptive).** Same arms, V1 vs V2-reactive ignition visit: baseline 221 -> 197 s, A 268 -> 231 s, B 488 -> 435 s;
+coverage and false detections moved by similar small amounts. The ordering baseline < A < B is unchanged, so the V1 conclusions did not
+depend on the wall-clock fire or the parallel runs.
+
+**Q2, planner effect (primary).**
+- *Model B (noisy):* the map helped on every pre-registered measure. Ignition visit -115 s (3 of 4 cells, 7 of 8 scenarios faster);
+  time steered by false targets 52.8 -> 16.9 s (4/4 cells); first true detection -75 s (4/4 cells, 8/8 scenarios); runs that never
+  reached the fire 10/24 -> 4/24. Coverage essentially unchanged (-0.5 points, 3/1 cells).
+- *Model A (clean):* no meaningful change in ignition visit (-12 s, cells split 2/2). Coverage fell 2 points (4/4 cells), because the
+  map keeps the UAV on a confirmed fire longer (true-target time 175 -> 249 s, 4/4 cells). Model A already made almost no false
+  detections, so there was little for the map to filter.
+- One anomaly: `v2-A1m-2014` reached belief 0.5 at the ignition cell at 228 s but never flew over it by 600 s (the only censored Model A run).
+
+**Q3, does perception now beat patrol?** No, not on ignition-cell visit time. A-map is +22 s vs baseline (cells split 2/2), B-map +123 s
+(slower in 8/8 scenarios; reactive B was +238 s). The map halves Model B's handicap but does not remove it. The patrol in this 1-mile,
+10x10 grid passes the ignition cells early (88-324 s per cell), so the room for a detector to win is small. Both models *see* the fire
+long before the patrol would otherwise fly over it (first true detection 154-177 s, while baseline has no detection at all); what the
+monitoring metric rewards is getting the aircraft over the cell.
+
+**Q4, map quality.** The ignition cell's belief crossed 0.5 at 207 s (A) and 381 s (B), means with never-crossed capped at 600 s.
+False "go" cells (p >= 0.5 with no burning cell within one cell): 1 in 24 Model A runs, 0.58 per Model B run.
+
+None of these differences is reported as significant (4 clusters; smallest possible exact p = 0.125), as pre-registered.
