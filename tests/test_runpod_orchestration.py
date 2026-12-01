@@ -176,6 +176,10 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(api.calls, [])
 
 
+BUNDLE_PATHS = ["eval/run_matrix.py", "eval/metrics.py", "eval/runpod", "eval/datasets.yaml", "eval/datasets_boreal_v2.yaml",
+                "docs/experiments/boreal_v2"]
+
+
 class InfraTests(unittest.TestCase):
     def a(self, **kw):
         return LauncherTests.a(LauncherTests(), **kw)
@@ -222,11 +226,13 @@ class InfraTests(unittest.TestCase):
         self.assertEqual(b1, b2)
         self.assertEqual(len(b1[0]), 1)
 
+    # The whole eval/ tree outgrew the env-var bundle (FASDD/FireMan pin lists, ~0.7 MB); the env-var launcher is legacy
+    # (pods now clone the repo at a pinned commit), so these tests bundle only what the boreal_v2 job reads.
     def test_repo_bundle_is_chunked_extractable_and_excludes_data(self):
         import io as _io
         import base64 as _b64
         import tarfile as _tf
-        chunks, sha = L.make_bundle(["lifecycle_test_job.py"], ["eval", "docs/experiments/boreal_v2"])
+        chunks, sha = L.make_bundle(["lifecycle_test_job.py"], BUNDLE_PATHS)
         self.assertTrue(all(len(c) <= L.CHUNK_B64 for c in chunks))
         tf = _tf.open(fileobj=_io.BytesIO(_b64.b64decode("".join(chunks))), mode="r:gz")
         names = tf.getnames()
@@ -234,13 +240,13 @@ class InfraTests(unittest.TestCase):
         self.assertIn("repo/eval/run_matrix.py", names)
         self.assertIn("repo/docs/experiments/boreal_v2/filelists.json", names)
         self.assertFalse([n for n in names if n.endswith((".pt", ".gz", ".pyc")) or "__pycache__" in n], names)
-        self.assertEqual(L.make_bundle(["lifecycle_test_job.py"], ["eval", "docs/experiments/boreal_v2"])[1], sha)
+        self.assertEqual(L.make_bundle(["lifecycle_test_job.py"], BUNDLE_PATHS)[1], sha)
 
     def test_boreal_v2_job_pieces_present_in_bundle(self):
         import io as _io
         import base64 as _b64
         import tarfile as _tf
-        chunks, _ = L.make_bundle([], ["eval", "docs/experiments/boreal_v2"])
+        chunks, _ = L.make_bundle([], BUNDLE_PATHS)
         names = _tf.open(fileobj=_io.BytesIO(_b64.b64decode("".join(chunks))), mode="r:gz").getnames()
         for need in ("repo/eval/runpod/boreal_v2_train_eval.sh", "repo/eval/runpod/boreal_v2_materialize.py",
                      "repo/eval/datasets_boreal_v2.yaml", "repo/eval/datasets.yaml", "repo/docs/experiments/boreal_v2/split_audit.json"):
