@@ -191,6 +191,18 @@ class Agent:
                   f"p_go={self.planner.p_go} -> {pmap.hits_to_go(self.planner.p_go)} hit(s) from prior to investigate", flush=True)
         elif plcfg.get("mode") not in (None, "reactive"):
             raise SystemExit(f"perception.planner.mode must be 'reactive' or 'map', got {plcfg.get('mode')!r}")
+        # V2 multi-UAV evidence sharing (map mode only):
+        #   "detections" (default, the V1/V2-single behaviour): a peer's DETECTION within comm range is a hit with no footprint
+        #   "none"  : independent maps; peer evidence is ignored
+        #   "obs"   : shared map; each frame's footprint + hits go out as OBS and every UAV applies every peer frame as its own
+        self.share = str(plcfg.get("share", "detections"))
+        if self.share not in ("detections", "none", "obs"):
+            raise SystemExit(f"perception.planner.share must be detections|none|obs, got {self.share!r}")
+        # V2 multi-UAV investigation de-duplication: skip a hot cell a peer is already diverting to when that peer is closer
+        self.dedup_investigate = bool(plcfg.get("dedup_investigate", False))
+        self.peer_inv: Dict[int, Tuple[Tuple[int, int], float, float, float]] = {}   # sys -> (cell, lat, lon, t)
+        self._inv_target: Optional[Tuple[int, int]] = None
+        self._n_peer_obs = 0
         # Camera look direction = vehicle heading. Off by default (the vehicle then holds its takeoff yaw); the paired
         # Level 3 configs turn it on for EVERY arm, baseline included, so flight behaviour is identical across arms.
         self.yaw_to_track = bool((pcfg.get("camera") or {}).get("yaw_to_track", False))
@@ -249,6 +261,8 @@ class Agent:
             self._perc_thread.join(timeout=5.0)
         try:
             self.perception.close()
+            if self.planner.mode == "map":
+                print(f"[agent] map: share={self.share} peer OBS frames fused={self._n_peer_obs} dedup={self.dedup_investigate}", flush=True)
         except Exception:
             pass
         try:
@@ -280,7 +294,7 @@ class Agent:
             battery_pct=st.get("battery_remaining_pct"),
             mode=st.get("mode"),
             mission=self.mission, strat=self.strategy_tag, exp=self.experiment_tag,
-            cell=cell, claim=claim,
+            cell=cell, claim=claim, inv=self._inv_target,
         )
 
     def _emit_visit_now(self, now: float, override_cell: Optional[Tuple[int, int]] = None) -> None:
@@ -397,6 +411,8 @@ class Agent:
                 self._vp(f"DETECT: {d.cls} {d.conf:.2f} at ({d.i},{d.j})")
         if self.planner.mode == "map":
             hits = self.planner.on_frame(looked, [(d.i, d.j, d.conf) for d in detections], now)
+            if self.share == "obs":
+                self.gossip.send(schema.make_obs(sysid=int(self.sysid or 0), n_cells=self.N, looked=looked, hits=hits, t=now))
             for c in hits:
                 self._vp(f"DETECT: smoke at ({c[0]},{c[1]}) p={self.planner.map.prob(c, now):.2f}")
 
@@ -453,10 +469,27 @@ class Agent:
                         self.planner.on_hazard(i, j, int(m.get("state", 1)), now)
                 continue
 
+            if typ == schema.OBS:
+                # V2 shared map: a peer's whole frame (looked-at cells and hits). Not range-limited: the shared-map arm assumes
+                # a link that reaches every UAV (e.g. relayed by the ground station); coverage messages keep the V1 radius.
+                if self.share == "obs" and self.planner.mode == "map" and int(m.get("N", -1)) == self.N:
+                    self.planner.on_peer_frame(schema.obs_looked(m), [tuple(h) for h in m.get("hits", [])], now)
+                    self._n_peer_obs += 1
+                continue
+
+            if typ == schema.POSE and m.get("sys") is not None:
+                inv = m.get("inv")
+                if inv and len(inv) == 2 and m.get("lat") is not None and m.get("lon") is not None:
+                    self.peer_inv[int(m["sys"])] = ((int(inv[0]), int(inv[1])), float(m["lat"]), float(m["lon"]), now)
+                else:
+                    self.peer_inv.pop(int(m["sys"]), None)
+
             if typ == schema.DETECTION:
                 # A neighbour's network saw something. Trusting peer detections
                 # is what makes 'coop' differ from 'solo' at the perception
                 # layer, not just the coverage layer.
+                if self.planner.mode == "map" and self.share != "detections":
+                    continue                  # "none": independent maps; "obs": the same evidence arrives (with misses) as OBS
                 i, j = int(m["i"]), int(m["j"])
                 if my_cell and cheby_dist(my_cell, (i, j)) > self.params.comm_grid_radius:
                     continue
@@ -472,6 +505,22 @@ class Agent:
                 continue
 
         self._prune(now)
+        return out
+
+    def _peer_investigating(self, lat: float, lon: float, now: float, fresh_s: float = 3.0) -> set:
+        """Cells a peer is diverting to and is at least as well placed for (closer; ties go to the lower sysid)."""
+        out = set()
+        me = int(self.sysid or 0)
+        for sid, (cell, plat, plon, t) in list(self.peer_inv.items()):
+            if now - t > fresh_s:
+                self.peer_inv.pop(sid, None)
+                continue
+            cn, ce = self.grid.cell_center_ne(*cell)
+            mn, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+            pn, pe = latlon_to_ne(plat, plon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+            d_me, d_peer = math.hypot(cn - mn, ce - me_e), math.hypot(cn - pn, ce - pe)
+            if d_peer < d_me - 1.0 or (abs(d_peer - d_me) <= 1.0 and sid < me):
+                out.add(cell)
         return out
 
     def _prune(self, now: float) -> None:
@@ -563,6 +612,7 @@ class Agent:
         lat, lon = mine.get("lat"), mine.get("lon")
         now = time.time()
 
+        self._inv_target = None          # set again below only while diverting (POSE 'inv' claim)
         # --- 1. progress on the cell we are in ---
         if lat is not None and lon is not None:
             before = self.grid.done[self.cur_cell[0]][self.cur_cell[1]] if self.cur_cell else False
@@ -609,7 +659,11 @@ class Agent:
         # --- 5. investigate fire evidence before continuing coverage ---
         if lat is not None and lon is not None:
             ci, cj = self.grid.pos_to_cell(lat, lon)
-            hot = self.planner.choose((ci, cj), avoid=self.bitmap.merged_avoid)
+            avoid_inv = set(self.bitmap.merged_avoid)
+            if self.dedup_investigate:
+                avoid_inv |= self._peer_investigating(lat, lon, now)
+            hot = self.planner.choose((ci, cj), avoid=avoid_inv)
+            self._inv_target = hot
             if hot is not None:
                 goal_n, goal_e = self.grid.cell_center_ne(*hot)
                 me_n, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)

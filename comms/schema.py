@@ -26,7 +26,7 @@ Grid convention (unchanged from the original code)
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 PROTOCOL_VERSION = 1
 
@@ -39,10 +39,11 @@ DETECTION = "DETECTION"          # agent -> all : a neural-network detection  [L
 BELIEF = "BELIEF"                # agent -> all : this agent's probability map [Layer 3]
 FOG_STATE = "FOG_STATE"          # fog   -> all : compact snapshot for the dashboard
 EXPERIMENT_END = "EXPERIMENT_END"  # fog -> all : stop flying
+OBS = "OBS"                      # agent -> all : one perception frame's evidence (V2 shared map): cells looked at + hit cells
 
 ALL_TYPES = {
     POSE, VISIT, MAP, HAZARD_UPDATE,
-    DETECTION, BELIEF, FOG_STATE, EXPERIMENT_END,
+    DETECTION, BELIEF, FOG_STATE, EXPERIMENT_END, OBS,
 }
 
 # Fire cell states, mirrored from wildfire_sim.py so consumers don't import it.
@@ -73,6 +74,7 @@ def make_pose(
     exp: str = "",
     cell: Optional[Sequence[int]] = None,
     claim: Optional[Sequence[int]] = None,
+    inv: Optional[Sequence[int]] = None,
     t: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Agent telemetry.
@@ -92,6 +94,8 @@ def make_pose(
         "cell": list(cell) if cell else None,
         "claim": list(claim) if claim else None,
     })
+    if inv:                                   # V2 multi-UAV: the cell this UAV is currently diverting to (investigation claim)
+        m["inv"] = list(inv)
     return m
 
 
@@ -167,6 +171,40 @@ def make_belief(*, sysid: int, n_cells: int, probs: List[List[float]],
     return m
 
 
+def make_obs(*, sysid: int, n_cells: int, looked: Optional[Sequence[Sequence[int]]], hits: Sequence[Sequence[int]],
+             frame_id: Optional[str] = None, t: Optional[float] = None) -> Dict[str, Any]:
+    """V2 shared map: the evidence of ONE perception frame, so a peer can apply exactly the update the sender applied to its own map.
+
+    looked : cells in the camera footprint, as a hex bitmask with bit index i*N + j (the MAP convention); None = footprint unknown
+    hits   : cells with a detection at or above the sender's confidence threshold
+    Size: N=10 -> at most 25 hex chars + the hit list, far below MTU_WARN_BYTES.
+    """
+    m = _base(OBS, t)
+    bits = None
+    if looked is not None:
+        bits = 0
+        for i, j in looked:
+            if 0 <= int(i) < n_cells and 0 <= int(j) < n_cells:
+                bits |= 1 << (int(i) * n_cells + int(j))
+    m.update({"sys": int(sysid), "N": int(n_cells), "look": None if bits is None else bits_to_hex(bits),
+              "hits": [[int(i), int(j)] for i, j in hits]})
+    if frame_id:
+        m["frame"] = frame_id
+    return m
+
+
+def obs_looked(msg: Dict[str, Any]) -> Optional[List[Tuple[int, int]]]:
+    """Inverse of make_obs's footprint encoding."""
+    hx = msg.get("look")
+    if hx is None:
+        return None
+    bits = hex_to_bits(str(hx))
+    if bits is None:
+        return None
+    n = int(msg["N"])
+    return [(k // n, k % n) for k in range(n * n) if bits >> k & 1]
+
+
 def make_fog_state(*, payload: Dict[str, Any], t: Optional[float] = None) -> Dict[str, Any]:
     """Compact whole-world snapshot, broadcast by fog at its tick rate.
 
@@ -196,6 +234,7 @@ _REQUIRED = {
     BELIEF: ("sys", "N", "p"),
     FOG_STATE: ("N",),
     EXPERIMENT_END: ("reason",),
+    OBS: ("sys", "N", "hits"),
 }
 
 

@@ -119,6 +119,13 @@ class PriorityPlanner:
         self.map.update_frame(looked, hits, now)
         return hits
 
+    def on_peer_frame(self, looked: Optional[Iterable[Cell]], hits: Iterable[Cell], now: float) -> None:
+        """Map mode, shared map: apply a peer's frame (its footprint and its already-thresholded hits) exactly as our own."""
+        if self.map is None:
+            return
+        self._now = max(self._now, float(now))
+        self.map.update_frame(looked, [(int(i), int(j)) for i, j in hits], now)
+
     def has_belief(self) -> bool:
         return bool(self.map.L) if self.map is not None else bool(self.evidence)
 

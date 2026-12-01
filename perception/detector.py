@@ -143,6 +143,16 @@ class YoloPerception:
         if not os.path.isabs(weights):
             weights = os.path.join(REPO_ROOT, weights)
         self.weights = weights
+        svc = (cfg.get("detector_service") or {}).get("url")
+        if predictor is None and svc:
+            # V2 multi-UAV: one shared detector process (perception/detector_service.py); it must serve exactly these weights
+            from perception.detector_service import RemotePredictor
+            self.sha = verify_weights(weights, cfg.get("weights_sha256"), bool(cfg.get("allow_unverified", False)))
+            predictor = RemotePredictor(svc, float((cfg.get("detector_service") or {}).get("timeout_s", 60.0)))
+            info = predictor.info()
+            if info.get("sha256") != self.sha or float(info.get("conf", 1.0)) > self.conf + 1e-12 or int(info.get("imgsz", 0)) != int(cfg.get("imgsz", 640)):
+                raise ValueError(f"detector service at {svc} serves sha={str(info.get('sha256'))[:12]} conf={info.get('conf')} "
+                                 f"imgsz={info.get('imgsz')}; this agent needs sha={self.sha[:12]} conf<={self.conf} imgsz={cfg.get('imgsz', 640)}")
         if predictor is None:
             self.sha = verify_weights(weights, cfg.get("weights_sha256"), bool(cfg.get("allow_unverified", False)))
             predictor = make_ultralytics_predictor(weights, self.conf, int(cfg.get("imgsz", 640)),
