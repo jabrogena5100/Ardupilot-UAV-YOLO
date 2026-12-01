@@ -24,8 +24,9 @@ import time
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
 BLOCKED_EXT = (".pt", ".pth", ".ckpt", ".bin", ".safetensors", ".onnx")
-# Checkpoint export is opt-in (--allow-v2-checkpoints) and exempts ONLY these three exact names from the extension block; any other .pt stays blocked.
-V2_CKPT_RE = re.compile(r"^real_boreal_v2_best_seed[012]\.pt$")
+# Checkpoint export is opt-in (--allow-v2-checkpoints) and exempts ONLY these exact names from the extension block (the three Model B v2
+# seeds and the V2 data-efficiency checkpoints); any other .pt stays blocked.
+V2_CKPT_RE = re.compile(r"^(real_boreal_v2_best_seed[012]|(mixed|real)_r(10|25|50|100)_seed[012])\.pt$")
 MAX_FAILS = 20
 
 
@@ -186,7 +187,7 @@ def main(argv=None):
     ap.add_argument("--root", required=True)
     ap.add_argument("--port", type=int, default=8000)
     ap.add_argument("--serve-seconds", type=int, default=1500)
-    ap.add_argument("--allow-v2-checkpoints", action="store_true", help="also serve files named exactly real_boreal_v2_best_seed{0,1,2}.pt")
+    ap.add_argument("--allow-v2-checkpoints", action="store_true", help="also serve real_boreal_v2_best_seed{0,1,2}.pt and {mixed,real}_r{10,25,50,100}_seed{0,1,2}.pt")
     a = ap.parse_args(argv)
     res = serve(os.path.realpath(a.root), a.port, os.environ.get("RESULTS_TOKEN", ""), a.serve_seconds, allow_v2_ckpt=a.allow_v2_checkpoints)
     print("results_server finished:", res)

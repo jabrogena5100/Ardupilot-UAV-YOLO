@@ -85,12 +85,12 @@ class BudgetTests(unittest.TestCase):
         self.assertAlmostEqual(worst, 0.89 / 60 + 0.25, 4)
 
     def test_per_experiment_limit(self):
-        ok, why, _ = C.check_budget(price_per_hr=0.89, hard_timeout_s=9000 * 10, billed_usd=0)
+        ok, why, _ = C.check_budget(price_per_hr=0.89, hard_timeout_s=9000 * 20, billed_usd=0)   # 50 h x $0.89 > $40
         self.assertFalse(ok)
         self.assertTrue(any("per-experiment" in r for r in why))
 
     def test_allowance_uses_ledger_floor_when_billing_lags(self):
-        ok, why, _ = C.check_budget(price_per_hr=1.0, hard_timeout_s=3600, billed_usd=1.0, ledger_floor_usd=99.0)
+        ok, why, _ = C.check_budget(price_per_hr=1.0, hard_timeout_s=3600, billed_usd=1.0, ledger_floor_usd=139.5)   # floor + $1.25 > $140
         self.assertFalse(ok)
         self.assertTrue(any("allowance" in r for r in why))
 
@@ -156,7 +156,7 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(rc, 0)
 
     def test_refused_over_budget(self):
-        rc, out = L.launch(FakeAPI(), self.a(hard_timeout_s=36000 * 3), "abc")
+        rc, out = L.launch(FakeAPI(), self.a(hard_timeout_s=36000 * 6), "abc")   # 60 h > $40 per experiment
         self.assertEqual(rc, 3)
 
     def test_price_above_cap_stops_pod_immediately(self):
