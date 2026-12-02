@@ -1,7 +1,7 @@
 # Version 2 talking points (plain-language)
 
-Companion to `V1_TALKING_POINTS.md`. Every number here comes from a committed results file, named in each section. Section 4
-(two drones) is filled in when that experiment finishes; until then it describes only the design.
+Companion to `V1_TALKING_POINTS.md`. Every number here comes from a committed results file, named in each section. All four
+experiments are finished.
 
 ## 1. What V2 asked, in one breath
 
@@ -69,9 +69,32 @@ have matters as much as how many.
 **Design** (`docs/experiments/level3_multi.md`, written before the runs): two drones split the area into west and east halves. Each
 drone's camera frames go through the same detector. Arms: two-drone patrol; two drones with **private** maps (each trusts only its own
 camera); two drones with one **shared** map (every frame from either drone updates both maps). A small coordination rule stops both
-drones chasing the same square: the closer one goes. 104 flights again, about 21 hours of simulation.
+drones chasing the same square: the closer one goes. 104 flights again, 21 hours of simulation, all 104 completed.
 
-**Results:** to be filled in from `docs/experiments/level3_multi.md` when the runs finish.
+**Results** (`docs/experiments/level3_multi.md`; 8 scenarios × 3 seeds per model):
+
+| | 2-drone patrol | Model A, private maps | Model A, shared map | Model B, private maps | Model B, shared map |
+|---|---|---|---|---|---|
+| time until a drone is over the fire | 157 s | 144 s | 149 s | 238 s | 280 s |
+| flights that never reached the fire | 0 of 8 | 0 of 24 | 0 of 24 | 2 of 24 | 1 of 24 |
+| seconds spent watching burning squares (both drones) | 0 | 237 | 491 | 251 | 437 |
+| share of the area flown over in 10 min | 47% | 41% | 31% | 36% | 30% |
+| squares wrongly marked "probably burning" | – | 0.21 | 0.08 | 1.92 | 1.21 |
+
+How to say it: "We expected sharing to get a drone to the fire faster, because two cameras supply the evidence twice as fast. It
+didn't. The drone whose half holds the fire sees it first either way. What sharing did was bring the *second* drone over to the fire
+as well. Time spent over burning squares doubled, and the rest of the area got less attention. Sharing also halved the false
+'probably burning' squares. Whether you want both drones on the fire is a mission choice: it is good for tracking a fire, bad for finding a second one."
+
+Honest details:
+- With Model B, sharing was slower to the fire in all 4 fire locations (by 42 s on average). That is a trend, not a proven effect
+  (only 3 of 8 scenarios agree). One plausible reason we measured: a drone now also chases the other drone's false alarms, which lie in
+  the far half of the map.
+- We checked that sharing really happened: with sharing, the two drones' maps differ by 0.0005 per square; without it, by 0.02-0.03.
+- Two drones on patrol are even harder to beat than one (157 s vs 197 s). Model A matches the two-drone patrol, and Model B is behind it in
+  every scenario.
+- Limitation we measured afterwards: with the detector running, the simulator ran about 2% slower than the fire's clock (patrol runs:
+  0.1%). That is a few seconds by the time the fire is found. It is the same for shared and private maps, so the main comparison is fair.
 
 Engineering points worth mentioning:
 - One detector process serves both drones, because two copies of the model don't fit in the laptop's 2 GB RAM. It returns
@@ -87,7 +110,7 @@ buttons:
 - "Private vs shared map · 2 UAVs": what changes when both cameras feed one map.
 
 Note for questions: the paths come from the simulator's own logs. For two-drone runs, the drones' log clock is fitted to the
-ground station's clock (a measured 5% slip under load); the remaining mismatch is under 1 s typically and is shown on the page.
+ground station's clock (the simulator ran 1-6% slow under detector load); the remaining mismatch is under 1 s typically and is shown on the page.
 
 ## 6. What we will not claim
 
