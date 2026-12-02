@@ -1,0 +1,183 @@
+{
+ "description": "eval/level3_v2c.py params \u2014 same formula and fixed values as eval/v2_map_params.py, v2c checkpoints",
+ "mean_footprint_cells": 1.3365,
+ "inputs": {
+  "thresholds": "eval/level3_v2c_thresholds.json",
+  "calibration_scenarios": [
+   1001,
+   1002,
+   1003,
+   1005
+  ]
+ },
+ "fixed": {
+  "prior": 0.01,
+  "half_life_s": 120.0,
+  "l_min": -6.0,
+  "l_max": 6.0,
+  "p_go": 0.5,
+  "p_keep": 0.25
+ },
+ "arms": {
+  "C100s0": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.2,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "C100s1": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.35,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "C100s2": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.15,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "C10s0": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.35,
+   "sensitivity": 0.992497,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7463,
+   "logodds_miss": -4.8913,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 0.9962,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "C10s1": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.15,
+   "sensitivity": 0.996269,
+   "false_rate": 0.002333,
+   "logodds_hit": 6.057,
+   "logodds_miss": -5.5887,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 1,
+    "frames": 640
+   }
+  },
+  "C10s2": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.4,
+   "sensitivity": 0.996269,
+   "false_rate": 0.001166,
+   "logodds_hit": 6.7501,
+   "logodds_miss": -5.5898,
+   "hits_to_go": 1,
+   "source": {
+    "recall": 1.0,
+    "visible_frames": 266,
+    "fp": 0,
+    "frames": 640
+   }
+  },
+  "R10s0": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.05,
+   "sensitivity": 0.880638,
+   "false_rate": 0.235607,
+   "logodds_hit": 1.3185,
+   "logodds_miss": -1.8569,
+   "hits_to_go": 4,
+   "source": {
+    "recall": 0.8835,
+    "visible_frames": 266,
+    "fp": 201,
+    "frames": 640
+   }
+  },
+  "R10s1": {
+   "prior": 0.01,
+   "half_life_s": 120.0,
+   "l_min": -6.0,
+   "l_max": 6.0,
+   "p_go": 0.5,
+   "p_keep": 0.25,
+   "tau": 0.01,
+   "sensitivity": 0.858207,
+   "false_rate": 0.554026,
+   "logodds_hit": 0.4376,
+   "logodds_miss": -1.1459,
+   "hits_to_go": 11,
+   "source": {
+    "recall": 0.8609,
+    "visible_frames": 266,
+    "fp": 474,
+    "frames": 640
+   }
+  }
+ }
+}

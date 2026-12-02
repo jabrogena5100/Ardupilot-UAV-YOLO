@@ -48,6 +48,15 @@ KNOWN_SHA256 = {
     "real_boreal_v2_best_seed0.pt": "090c0f4cbe2718d2b084a41b8a3736fa27b673bc66b20c64672b13c83c299a05",
     "real_boreal_v2_best_seed1.pt": "5a9616cefddd3bca6eccf31d0691f7b1a2fadb572f84cf7948c85296644e9388",
     "real_boreal_v2_best_seed2.pt": "c4d443a8af919c6b00e4319b117a5dfbe90bd8b29750c75e3970a9389ae097ef",
+    # V2 data-efficiency checkpoints flown in Level 3 v2c (models/MODELS.md)
+    "mixed_r100_seed0.pt": "c4f8f7a517367de07a765706cb1ceb0a098cc6d9c8384b0824b67a7a4b03fd82",
+    "mixed_r100_seed1.pt": "cff13f08714167c871eca7b108e8f95bd30b8fd3f2ab5f9e16f0e315ecb4de73",
+    "mixed_r100_seed2.pt": "e83d10b808378f15853b8856a754aace6ec170b15d15cf85d7418ffe867a1a3c",
+    "mixed_r10_seed0.pt": "c7452c10f707bb5be021622d63cbbf2e10ee9006daaac4dfdb1709975477cae8",
+    "mixed_r10_seed1.pt": "861e5d6a8c4c13670e6add82dcf8f169a70ec11825a817b6f3ff05f74a2a234d",
+    "mixed_r10_seed2.pt": "3ceaec0ddcdf3c5cbbe65259fed1e0d5731e2e90bbecee06b8d94f297b3b21b4",
+    "real_r10_seed0.pt": "8cad8bacb75c50d2b915c191d220182d15711b20197fdea4297c639a19a8ec80",
+    "real_r10_seed1.pt": "878e54c026d69e04748e0defa30a456d1cd6a33e7ffd79d2582246e1888eca49",
 }
 
 Predictor = Callable[[Any], Sequence[Tuple[Sequence[float], float]]]

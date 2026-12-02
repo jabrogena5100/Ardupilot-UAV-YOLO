@@ -1,0 +1,191 @@
+# eval/run_matrix.py config — V2 data-efficiency checkpoints on FireMan primary (exploratory, descriptive).
+# ${EXTERNAL_ROOT} = local_data/external_eval/views
+status: v2_descriptive_exploratory
+created: '2026-12-02'
+note: 'V2 data-efficiency checkpoints on FireMan primary. Copy of eval/datasets_external.yaml with ONLY the model list and cells changed: same dataset pins, same settings (batch 1, imgsz 640, conf 0.001,
+  NMS 0.7), same eval/run_matrix.py -> eval/metrics.py path. Real r100 = Model B v2 and synthetic-only = Model A: their FireMan predictions already exist (ext_v1_fireman_primary) and are not re-run. Exploratory
+  and descriptive like the V1 external evaluation (one burn day; no inference).'
+settings:
+  imgsz: 640
+  conf: 0.001
+  nms_iou: 0.7
+  max_det: 300
+  batch: 1
+  seed: 0
+  report_conf:
+  - 0.25
+datasets:
+  fireman_primary:
+    domain: real
+    role: external_test_exploratory
+    images_dir: ${EXTERNAL_ROOT}/fireman_primary_v1/images/test
+    n_images: 750
+    filelist_sha256: dcfeaa5ec375aab9fbb37ea3e305f6d71f1232d3a666026645f18e2dec2b7e1e
+    manifest: eval/fireman_frames_primary_v1.json
+    manifest_file_sha256: 040b079fa78e769ff39cb422978a5e41ccac60ffe7008958fc266fcb8fb6065a
+    video_metadata: docs/external_eval/fireman_video_metadata.json
+    video_metadata_file_sha256: 06d1281da90a893e9ae067230226c4614129933deec93425eae14aaefc5a773b
+    eligibility:
+    - RGB frames of FireMan-UAV-RGBT v1.0.0-beta.2 Multiclass.zip (Zenodo 10.5281/zenodo.13732947, CC BY 4.0), annotation XML only
+    - video tier verified_2023 only (thermal partner shows the on-screen date 2023-08-26; cannot overlap Boreal, which is all 2022)
+    - up to 150 evenly spaced frames per video (rule in eval/fireman_prep.py); 5 videos, 750 frames
+    exclusions:
+    - the 29 provenance-unverified videos (50,412 frames) -> dataset fireman_secondary (descriptive, not primary)
+    - all thermal data, Binary.zip, frames not in the manifest
+    annotation_handling:
+    - smoke_region rectangle -> class 0 (smoke); fire_region, lake, human, building, vehicle and all tags are dropped
+    - box overshoot of at most 2 px is clipped and counted; larger overshoot, inverted or empty boxes stop the conversion
+    - boxes are CVAT keyframes plus linear interpolation (96-99% of frames): treated as noisy, never corrected; sensitivity set = frames within 2 frames of an INFERRED keyframe (coordinate slope change;
+        no explicit keyframe flag was read)
+    - a frame with no smoke box is NOT a verified negative; primary has no such frame (750 of 750 have a box), so no false-positive rate exists for it
+    independence:
+      burn_events: 1
+      scene_clusters_strict: 5
+      scene_clusters_loose: 2
+      effective_frames_total: 23
+    inference_allowed: false
+models:
+  mixed_r10_seed0:
+    train_domain: real+synthetic
+    family: mixed_r10
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r10_seed0.pt
+    sha256: c7452c10f707bb5be021622d63cbbf2e10ee9006daaac4dfdb1709975477cae8
+  mixed_r10_seed1:
+    train_domain: real+synthetic
+    family: mixed_r10
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r10_seed1.pt
+    sha256: 861e5d6a8c4c13670e6add82dcf8f169a70ec11825a817b6f3ff05f74a2a234d
+  mixed_r10_seed2:
+    train_domain: real+synthetic
+    family: mixed_r10
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r10_seed2.pt
+    sha256: 3ceaec0ddcdf3c5cbbe65259fed1e0d5731e2e90bbecee06b8d94f297b3b21b4
+  real_r10_seed0:
+    train_domain: real
+    family: real_r10
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/real_r10_seed0.pt
+    sha256: 8cad8bacb75c50d2b915c191d220182d15711b20197fdea4297c639a19a8ec80
+  real_r10_seed1:
+    train_domain: real
+    family: real_r10
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/real_r10_seed1.pt
+    sha256: 878e54c026d69e04748e0defa30a456d1cd6a33e7ffd79d2582246e1888eca49
+  mixed_r25_seed0:
+    train_domain: real+synthetic
+    family: mixed_r25
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r25_seed0.pt
+    sha256: 6c54e754e98a5774cde7e2697efede2b391ce45806343859082129f69a2422a2
+  mixed_r25_seed1:
+    train_domain: real+synthetic
+    family: mixed_r25
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r25_seed1.pt
+    sha256: fd03be988f23fca594533507cad5693127b4595d36b8fd8898b1b906a864f476
+  mixed_r25_seed2:
+    train_domain: real+synthetic
+    family: mixed_r25
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r25_seed2.pt
+    sha256: 34af71c7883f5e52ee4427f8063b57ad0f30ebc1f183842d88761637fb76b1c9
+  real_r25_seed0:
+    train_domain: real
+    family: real_r25
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/real_r25_seed0.pt
+    sha256: 0e009bfc389c7108996384ecd127660960aeed3b158aa2decbfeccfa84972bbf
+  real_r25_seed1:
+    train_domain: real
+    family: real_r25
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/real_r25_seed1.pt
+    sha256: e113423a1d93804feb62e0c1367863b28816766a6e155e01fda514f67de893c9
+  real_r25_seed2:
+    train_domain: real
+    family: real_r25
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/real_r25_seed2.pt
+    sha256: 8256d5bed99067fc6f0fd4622e523219784b2dc60445e39d17ed4457afbdfb47
+  mixed_r50_seed0:
+    train_domain: real+synthetic
+    family: mixed_r50
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r50_seed0.pt
+    sha256: 3e307ad3312f6baaf88514468418e720c85d9074eacd4f9f1d98c318f8360f9d
+  mixed_r50_seed1:
+    train_domain: real+synthetic
+    family: mixed_r50
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r50_seed1.pt
+    sha256: 2428c0d0ee2c4b66a6ab1da65e9a7a3c67952b95ac66fedf474db6fd2275cd1b
+  mixed_r50_seed2:
+    train_domain: real+synthetic
+    family: mixed_r50
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r50_seed2.pt
+    sha256: 2431688ebe6133fb80c197620a3f0b75f8292bb18620a3e65b4063038b75ed2c
+  real_r50_seed0:
+    train_domain: real
+    family: real_r50
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/real_r50_seed0.pt
+    sha256: 4b93aaa1d4cf3bf4104defa84965df0b41354ed6bc642f265ab3d13cfc0ff4f9
+  real_r50_seed1:
+    train_domain: real
+    family: real_r50
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/real_r50_seed1.pt
+    sha256: 7ff3c0368745c1429b5d9dd605eb136f9f524e21d461402394c393d1aaeaabe5
+  real_r50_seed2:
+    train_domain: real
+    family: real_r50
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/real_r50_seed2.pt
+    sha256: cecda22a9bf3f810523406cd96e199cc23c3ea6dda00bdb5f9d89950ed91275b
+  mixed_r100_seed0:
+    train_domain: real+synthetic
+    family: mixed_r100
+    seed: 0
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r100_seed0.pt
+    sha256: c4f8f7a517367de07a765706cb1ceb0a098cc6d9c8384b0824b67a7a4b03fd82
+  mixed_r100_seed1:
+    train_domain: real+synthetic
+    family: mixed_r100
+    seed: 1
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r100_seed1.pt
+    sha256: cff13f08714167c871eca7b108e8f95bd30b8fd3f2ab5f9e16f0e315ecb4de73
+  mixed_r100_seed2:
+    train_domain: real+synthetic
+    family: mixed_r100
+    seed: 2
+    checkpoint: local_data/v2_dataeff/eval1/mixed_r100_seed2.pt
+    sha256: e83d10b808378f15853b8856a754aace6ec170b15d15cf85d7418ffe867a1a3c
+cells:
+  models:
+  - mixed_r10_seed0
+  - mixed_r10_seed1
+  - mixed_r10_seed2
+  - real_r10_seed0
+  - real_r10_seed1
+  - mixed_r25_seed0
+  - mixed_r25_seed1
+  - mixed_r25_seed2
+  - real_r25_seed0
+  - real_r25_seed1
+  - real_r25_seed2
+  - mixed_r50_seed0
+  - mixed_r50_seed1
+  - mixed_r50_seed2
+  - real_r50_seed0
+  - real_r50_seed1
+  - real_r50_seed2
+  - mixed_r100_seed0
+  - mixed_r100_seed1
+  - mixed_r100_seed2
+  datasets:
+  - fireman_primary
