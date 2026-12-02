@@ -64,6 +64,13 @@ Fair-play points: the rule for calling a difference was written before training.
 exactly. Only 8 test clips exist, so error bars are wide. The 50% models slightly beating the 100% ones shows that which clips you
 have matters as much as how many.
 
+**Second opinion on different footage (FireMan, a 2023 burn filmed by another team; exploratory, one burn day):** the big jump
+with 2 real clips does **not** reappear there (real only 70%, with synthetic 67%, and the seeds scatter from 40% to 85%). Adding synthetic
+images helped on average with 25%, 50% and 100% of the real clips, clearly only at 25% (56% -> 80%), mostly by finding more smoke,
+while also drawing more false boxes. How to say it: "On our main test set synthetic images are a big help when real footage is
+scarce; on a second, independent set the help is smaller and less consistent. So: promising, not proven."
+(`docs/experiments/v2_data_efficiency.md`, FireMan follow-up.)
+
 ## 4. Two drones, one shared map (multi-UAV)
 
 **Design** (`docs/experiments/level3_multi.md`, written before the runs): two drones split the area into west and east halves. Each

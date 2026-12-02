@@ -61,7 +61,7 @@ def main():
              "Synthetic-only = Model A seeds and real r100 = Model B v2 seeds, both from the V1 run (`ext_v1_fireman_primary`). Mean ± SD over seeds.", ""]
     res = {}
     for m, lab in METRICS:
-        lines += [f"## {lab}", "", "| real fraction | real only | real + synthetic | mixed - real | seed pairs mixed > real |", "|---|---|---|---|---|"]
+        lines += [f"## {lab}", "", "| real fraction | real only | real + synthetic | mixed - real | seed pairs mixed > real | rule |", "|---|---|---|---|---|---|"]
         for frac in (10, 25, 50, 100):
             r = cells.get(("real", frac), {})
             x = cells.get(("mixed", frac), {})
@@ -70,14 +70,18 @@ def main():
             pairs = [s for s in sorted(r) if s in x]
             diff = statistics.mean(xv) - statistics.mean(rv) if rv and xv else float("nan")
             pos = sum(x[s][m] > r[s][m] for s in pairs)
-            lines.append(f"| r{frac} | {fmt(rv) if rv else '-'} | {fmt(xv) if xv else '-'} | {diff:+.3f} | {pos}/{len(pairs)} |")
+            sd = max(statistics.stdev(v) for v in (rv, xv) if len(v) > 1) if rv and xv else float("nan")
+            neg = sum(x[s][m] < r[s][m] for s in pairs)
+            rule = ("mixed higher" if pos == len(pairs) else "mixed lower") if pairs and (pos == len(pairs) or neg == len(pairs)) and abs(diff) > sd else "no clear difference"
+            lines.append(f"| r{frac} | {fmt(rv) if rv else '-'} | {fmt(xv) if xv else '-'} | {diff:+.3f} | {pos}/{len(pairs)} | {rule} |")
             res.setdefault(m, {})[f"r{frac}"] = {"real": {str(s): r[s][m] for s in r}, "mixed": {str(s): x[s][m] for s in x}, "diff": diff}
         syn = cells.get(("synthetic", 0), {})
         if syn:
-            lines.append(f"| synthetic only | - | {fmt([syn[s][m] for s in sorted(syn)])} | | |")
+            lines.append(f"| synthetic only | - | {fmt([syn[s][m] for s in sorted(syn)])} | | | |")
         lines.append("")
     lines += ["Reading: descriptive only (one burn day, 5 videos; see `docs/external_eval/fireman_primary_v1_findings.md` for the caveats",
-              "that apply unchanged: interpolated CVAT boxes, scene clusters, provenance). Not a test of the data-efficiency hypothesis."]
+              "that apply unchanged: interpolated CVAT boxes, scene clusters, provenance). Not a test of the data-efficiency hypothesis.",
+              "`rule` = the data-efficiency reading rule used descriptively: every seed pair has the same sign and |mean diff| > the larger seed SD."]
     os.makedirs(os.path.dirname(a.out), exist_ok=True)
     open(a.out, "w").write("\n".join(lines) + "\n")
     json.dump(res, open(os.path.splitext(a.out)[0] + ".json", "w"), indent=1)
