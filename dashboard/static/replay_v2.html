@@ -30,7 +30,7 @@ main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:14px 20px}
 .card h2{margin:0 0 2px;font-size:16px}
 .card .desc{color:var(--dim);font-size:12px;min-height:18px}
 .pick{display:flex;gap:8px;margin:6px 0 8px;align-items:center;flex-wrap:wrap}
-canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#060606}
+canvas{width:min(100%, calc(100vh - 360px));min-width:280px;aspect-ratio:1/1;display:block;margin:0 auto;border-radius:6px;background:#060606}
 .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
 .stat{background:var(--panel2);border-radius:6px;padding:6px 8px}
 .stat .k{color:var(--dim);font-size:11px}
@@ -42,6 +42,9 @@ canvas{width:100%;aspect-ratio:1/1;display:block;border-radius:6px;background:#0
 details{margin:0 20px 24px;color:var(--dim);font-size:13px}
 details summary{cursor:pointer;color:var(--ink)}
 .note{color:var(--dim);font-size:11px;margin-top:6px}
+.pnote{padding:8px 20px 4px;color:var(--ink);font-size:14px;max-width:1100px}
+.pnote:empty{display:none}
+.pnote b{color:var(--accent)}
 </style>
 </head>
 <body>
@@ -56,6 +59,7 @@ details summary{cursor:pointer;color:var(--ink)}
     <select id="speed"><option>5</option><option selected>10</option><option>20</option><option>40</option></select>
     <input id="t" type="range" min="0" max="600" step="1" value="0"><span id="tl">0 s</span></div>
 </div>
+<div id="pnote" class="pnote"></div>
 <div class="legend">
   <span><span class="ramp sw" style="width:60px"></span>belief 0 → 1</span>
   <span><span class="sw" style="background:var(--fire)"></span>burning (truth)</span>
@@ -81,12 +85,18 @@ const DATA = /*__DATA__*/null;
 const RUNS = DATA.runs;
 const byId = Object.fromEntries(RUNS.map(r => [r.id, r]));
 const scns = [...new Set(RUNS.map(r => r.scenario))].sort();
+// [label, left arm, right arm, scenario, start time (s), what to look for]. Scenario picks: docs/v2/PRESENTATION_GUIDE.md
 const PRESETS = [
-  ["V1 rule vs V2 map · Model B", "B2s0", "B2s0m"],
-  ["Private vs shared map · 2 UAVs · Model B", "B2s0I", "B2s0S"],
-  ["Patrol vs shared map · 2 UAVs", "patrol2", "B2s0S"],
-  ["Model A vs Model B · shared map", "A0S", "B2s0S"],
-  ["1 UAV vs 2 UAVs · Model B map", "B2s0m", "B2s0S"],
+  ["V1 rule vs V2 map · Model B", "B2s0", "B2s0m", 2014, 240,
+   "Left: every faint detection pulls the drone; it chases false alarms and never reaches the fire. Right: the map waits for repeated hits and is over the fire at 231 s. All runs: 435 s → 320 s on average."],
+  ["Patrol vs Model B map", "baseline", "B2s0m", 2006, 330,
+   "The plain patrol passes the fire at 324 s; the map drone gets there at 471 s. In a 1-mile area the lawnmower is hard to beat (all runs: 197 s vs 320 s)."],
+  ["Private vs shared map · 2 UAVs · Model A", "A0I", "A0S", 2004, 300,
+   "Both reach the fire at about 165 s. With a shared map, UAV 2 also leaves its half to watch the fire, so less of the area is covered (46% → 27% here; all runs 41% → 31%)."],
+  ["Private vs shared map · 2 UAVs · Model B", "B2s0I", "B2s0S", 2001, 200,
+   "Shared map: both drones end up over the fire (387 s over burning squares vs 91 s), and the fire is reached later here (83 s vs 51 s). All runs: sharing did not get there sooner."],
+  ["1 UAV vs 2 UAVs · patrol", "baseline", "patrol2", 2001, 120,
+   "A second drone halves each drone's area: the fire is passed at 49 s instead of 88 s (all runs: 197 s → 157 s)."],
 ];
 const COL = {"1": "#ffd400", "2": "#36d6ff"};
 let T = 0, playing = false, last = null;
@@ -213,22 +223,30 @@ function refresh() {
 const scn = document.getElementById("scn");
 scn.innerHTML = scns.map(s => `<option>${s}</option>`).join("");
 scn.onchange = () => { fillSelects(); refresh(); };
-document.getElementById("presets").innerHTML = PRESETS.filter(([, a, b]) => RUNS.some(r => r.arm == a) && RUNS.some(r => r.arm == b))
-  .map(([l, a, b]) => `<button data-a="${a}" data-b="${b}">${l}</button>`).join("");
-document.querySelectorAll("#presets button").forEach(b => b.onclick = () => { panels[0].arm = b.dataset.a; panels[1].arm = b.dataset.b; fillSelects(); refresh(); });
+const shown = PRESETS.filter(([, a, b]) => RUNS.some(r => r.arm == a) && RUNS.some(r => r.arm == b));
+document.getElementById("presets").innerHTML = shown.map(([l, a, b], k) => `<button data-a="${a}" data-b="${b}" data-k="${k}">${l}</button>`).join("");
+const pnote = document.getElementById("pnote");
+document.querySelectorAll("#presets button").forEach(b => b.onclick = () => {
+  const [, a, bb, s, t, note] = shown[+b.dataset.k];
+  if (s && scns.map(String).includes(String(s))) scn.value = String(s);
+  panels[0].arm = a; panels[1].arm = bb; T = t || 0;
+  pnote.innerHTML = note ? `<b>Scenario ${scn.value} · ${Math.round(T)} s.</b> ${note}` : "";
+  fillSelects(); refresh(); });
+scn.addEventListener("change", () => { pnote.innerHTML = ""; });
 document.getElementById("t").oninput = e => { T = +e.target.value; refresh(); };
 document.getElementById("play").onclick = () => { playing = !playing; last = null; document.getElementById("play").textContent = playing ? "❚❚ Pause" : "▶ Play"; if (playing) requestAnimationFrame(tick); };
 function tick(ts) { if (!playing) return; if (last !== null) { T = Math.min(600, T + (ts - last) / 1000 * +document.getElementById("speed").value); }
   last = ts; refresh(); if (T >= 600) { playing = false; document.getElementById("play").textContent = "▶ Play"; return; } requestAnimationFrame(tick); }
 // deep links: #s=<scenario>&a=<left arm>&b=<right arm>&t=<seconds>, e.g. #s=2001&a=B2s0I&b=B2s0S&t=200
 const H = Object.fromEntries(location.hash.slice(1).split("&").filter(Boolean).map(kv => kv.split("=")));
-if (H.s && scns.map(String).includes(H.s)) scn.value = H.s;
 const firstPreset = document.querySelector("#presets button");
 fillSelects();
 if (firstPreset) firstPreset.click(); else refresh();
+if (H.s || H.a || H.b || H.t) pnote.innerHTML = "";          // a deep link replaces the first preset's view
+if (H.s && scns.map(String).includes(H.s)) scn.value = H.s;
 if (H.a) panels[0].arm = H.a;
 if (H.b) panels[1].arm = H.b;
-if (H.t) T = Math.min(600, +H.t);
+if (H.t) T = Math.min(600, +H.t); else if (H.s || H.a || H.b) T = 0;
 fillSelects(); refresh();
 </script>
 </body>
