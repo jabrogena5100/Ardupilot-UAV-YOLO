@@ -108,6 +108,27 @@ Engineering points worth mentioning:
   bit-identical boxes to running the model inside each drone (checked).
 - The shared map sends only what each camera frame looked at and where it saw smoke: one small radio message (under 300 bytes) per frame.
 
+## 4b. Mixed-trained detectors in flight (Level 3 v2c)
+
+Question: the detectors trained on real + synthetic images were much better offline when real footage was scarce. Do they fly better?
+96 simulated flights (`docs/experiments/level3_v2c.md`), design and reading rule committed before any flight.
+
+| | patrol | Model B (real only) | real + synthetic | 2 real clips | 2 real clips + synthetic |
+|---|---|---|---|---|---|
+| time until the drone is over the fire | 196 s | 252 s | **182 s** | 244 s | 212 s |
+| false detections per flight | 0 | 28 | **0.25** | 65 | 1 |
+| fire square passes 50% on the map | - | 327 s | **165 s** | 418 s | 179 s |
+
+How to say it: "With synthetic images in training, the detector is almost noise-free in our simulator, so the map is clean and the
+drone gets to the fire as fast as the patrol, and it reports it at about 145 s, which the patrol never does. **But** the simulator's
+camera draws its pictures with the same generator that made the synthetic training images, so these models are partly on home ground.
+That was written down before we flew. This shows what the map does with a clean detector, not that mixed training sees real smoke better."
+
+Second honest point (measured here, not planned): we flew Model B again with nothing changed, and its average moved from 320 s to 252 s.
+The patrol repeated to within 4 s. A detector-driven drone is chaotic: one frame later, a different detection, a different path. So
+gaps of about a minute between single queues are within noise. The clean-map results (28 → 0.25 false detections) are far bigger
+than that; the 70 s faster arrival is not. Model B was slower than the patrol in both queues, so that direction held.
+
 ## 5. The replay page (show, don't tell)
 
 `docs/demo/v2_replay.html` opens in any browser, offline. It shows two runs side by side, with the drones' real simulated flight paths,
@@ -125,6 +146,8 @@ ground station's clock (the simulator ran 1-6% slow under detector load); the re
 - Single runs on the replay page are illustrations, not results.
 - Simulated camera frames, a 2D fire model, one 1-mile area; real-world performance is untested.
 - The data-efficiency curve is from one set of clip choices and 8 test clips.
+- Mixed-trained detectors flying well in the simulator is partly home ground (same image generator), not real-world evidence.
+- Flight times of detector-driven drones repeat only to about ±1 minute between queues; we compare directions, not single numbers.
 
 ## 7. Things you can be proud of in V2
 

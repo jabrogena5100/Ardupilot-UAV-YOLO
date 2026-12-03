@@ -85,3 +85,8 @@ monitoring metric rewards is getting the aircraft over the cell.
 False "go" cells (p >= 0.5 with no burning cell within one cell): 1 in 24 Model A runs, 0.58 per Model B run.
 
 None of these differences is reported as significant (4 clusters; smallest possible exact p = 0.125), as pre-registered.
+
+**Follow-up (2026-12-03, `level3_v2c.md`):** the patrol and Model B map arms were re-flown unchanged in the v2c queue. The patrol
+reproduced to within 4 s per scenario; Model B did not (median |difference| 34 s per run; family mean 320 -> 252 s; never-reached
+4/24 -> 1/24). Model B was again slower than the patrol (+56 s, 4/4 cells), so the direction above held; the size of the Model B
+numbers here carries roughly +/- 70 s of run-to-run noise.

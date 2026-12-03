@@ -1,6 +1,6 @@
 # Project Status — ECE 496 AI-Enabled Autonomous Wildfire Monitoring
 
-**Last updated:** 2026-12-02 (V2: Level 3 v2, data efficiency and multi-UAV complete; see the dated V2 entries at the end). V1 (below) is frozen as `baseline-L1-3-v1`; external validation (FireMan primary, FASDD smoke-positive) is exploratory and provisional.
+**Last updated:** 2026-12-03 (V2: Level 3 v2, data efficiency, multi-UAV and v2c (mixed detectors in flight) complete; see the dated V2 entries at the end). V1 (below) is frozen as `baseline-L1-3-v1`; external validation (FireMan primary, FASDD smoke-positive) is exploratory and provisional.
 
 This file is the primary source for current progress and immediate next tasks. `CLAUDE.md` holds the rules; `models/MODELS.md` is authoritative for checkpoint provenance. Always verify claims here against the repo (`git status`, `wc -l`, hashes) before acting.
 
@@ -638,4 +638,14 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
 ## 2026-12-02 Presentation material, FireMan re-test, Level 3 v2c started (CPU only, no spend)
 * Presentation: `docs/v2/figures/` (3 slide figures, `eval/v2_figures.py`, numbers read from committed result files), `docs/v2/PRESENTATION_GUIDE.md` (run-of-show, flight picks with reasons, likely questions), replay presets now jump to a chosen scenario and time with a one-line note, maps fit 1366x768 (`d669f83`). A slide deck was drafted as a private claude.ai artifact (not in the repo).
 * FireMan primary for the 20 data-efficiency checkpoints (`eval/datasets_external_v2_dataeff.yaml`, `eval/v2_fireman_report.py`, report `docs/external_eval/v2_dataeff_fireman_primary.md`): exploratory, one burn day. The Boreal r10 gain does not reappear (real 0.698 vs mixed 0.668, seeds 0.40-0.85); mixed higher on average at r25/r50/r100, by the reading rule only at r25 (0.562 -> 0.798). Summary in `docs/experiments/v2_data_efficiency.md` (follow-up section).
-* Level 3 v2c (mixed-trained detectors in flight) pre-registered with calibration-only thresholds (`1814248`): mixed models score like Model A on simulator frames (1 hit to divert); real_r10 is very noisy (R10s1 tau 0.01, 11 hits to divert). 96-run queue started 2026-12-02 10:03 UTC (`local_data/level3_v2c/final/`), ETA about 05:30-07:30 UTC 2026-12-03. Resume: `python3 eval/level3_v2c.py queue --dir local_data/level3_v2c/final --python ~/venvs/yolo-cpu/bin/python`.
+* Level 3 v2c (mixed-trained detectors in flight) pre-registered with calibration-only thresholds (`1814248`): mixed models score like Model A on simulator frames (1 hit to divert); real_r10 is very noisy (R10s1 tau 0.01, 11 hits to divert). 96-run queue started 2026-12-02 10:03 UTC (`local_data/level3_v2c/final/`), Finished 2026-12-03 04:53 UTC, 96/96 ok.
+
+## 2026-12-03 Level 3 v2c results (CPU only, no spend)
+
+* `docs/experiments/level3_v2c.md` Results; outputs in `docs/experiments/level3_v2c/`. Mixed-trained detectors (C100, C10) are nearly
+  noise-free in the simulator (false records per run 0.25 / 1.1 vs Model B 27.5 / R10 64.9), their maps cross 0.5 at the ignition cell at
+  165-179 s vs 327-418 s, and C100 reaches the ignition cell in 182 s (Model B 252 s, patrol 196 s; C100-B sooner in 3/4 cells). In-domain
+  caveat (same 2.5D generator) applies, as pre-registered.
+* Reproducibility finding: patrol reproduces within 4 s, Model B does not (family mean 320 -> 252 s with nothing changed), so single-queue
+  detector-arm first-visit numbers carry about +/- 70 s of run-to-run noise. Noted in `level3_v2.md` (follow-up) and the talking points.
+* Talking points §4b, presentation guide items 9-11, deck slide filled. SITL clock-rate check not repeated for v2c.

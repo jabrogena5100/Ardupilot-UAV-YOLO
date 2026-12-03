@@ -21,9 +21,11 @@ Materials:
 | 6 | 2 | `figures/multi_uav.png` | Two drones, shared map: not faster to the fire, but the second drone joins the first, so less area is watched. |
 | 7 | 1 | replay preset **Private vs shared map · 2 UAVs · Model A** (2004, 300 s) | Both reach the fire at ~165 s; with sharing, UAV 2 (blue) leaves its half. Coverage 46% → 27% in this flight. |
 | 8 | 1 | (if time) preset **1 UAV vs 2 UAVs · patrol** (2001) | A second drone halves the search: 88 s → 49 s here. |
-| 9 | 1 | "what we will not claim" (talking points §6) + Model C/FireMan if finished | No significance claims (4 fire locations); simulated frames; one 1-mile area. |
+| 9 | 1 | mixed-detector flights (talking points §4b) | Real + synthetic: almost no false alarms in flight, reaches the fire like the patrol (182 vs 196 s) and reports it. Say the home-ground caveat in the same breath. |
+| 10 | 1 | FireMan (talking points §3, "Second opinion") | On another team's footage the synthetic boost is smaller and inconsistent: promising, not proven. |
+| 11 | 1 | "what we will not claim" (talking points §6) | No significance claims (4 fire locations); simulated frames; one 1-mile area; flight times repeat only to about ±1 minute. |
 
-Sections for the mixed-detector flights (Level 3 v2c) and the FireMan re-test are added to `V2_TALKING_POINTS.md` when those runs finish.
+With items 9-10 the talk runs about 14 minutes; drop item 8 to keep it at 13.
 
 ## Why these flights (picked from the per-run tables, not by eye)
 
@@ -37,6 +39,10 @@ Single flights are illustrations, not results; each was chosen because it shows 
 - 2001 patrol: 1 UAV 88 s, 2 UAVs 49 s (average 197 → 157 s).
 
 ## Likely questions (short answers)
+
+- **"If you re-ran it, would you get the same numbers?"** The patrol, yes (within 4 s). Detector-driven drones, only roughly: Model B
+  re-flown with nothing changed moved from 320 s to 252 s on average (`level3_v2c.md`, reproducibility). Its direction (slower than the
+  patrol) held; we read directions, not single numbers.
 
 - **"So the detector is useless?"** Not in a bigger area or when the patrol reaches the fire late. In a 10×10 grid a lawnmower is hard
   to beat; the map shows a good decision rule turns a liability (V1 Model B) into something close to harmless.
