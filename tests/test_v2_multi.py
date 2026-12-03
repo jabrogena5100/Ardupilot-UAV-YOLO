@@ -79,6 +79,64 @@ class TestDedup(unittest.TestCase):
         self.assertEqual(me.peer_inv, {})
 
 
+class TestDedupFire(unittest.TestCase):
+    """Per-fire de-duplication (dedup_scope: fire): a closer peer owns the whole 8-connected hot group, not just one cell."""
+
+    def make(self, sysid=2):
+        import swarm_agent as SA
+        from mission.grid_mission import GridCfg, GridMission
+        pm = ProbabilityMap(10, sensitivity=0.99, false_rate=0.001)
+        pl = PriorityPlanner(conf_threshold=0.5, investigate_cooldown_s=60.0)
+        pl.enable_map(pm, p_go=0.5, p_keep=0.25)
+
+        class Stub:
+            pass
+        me = Stub()
+        me.sysid, me.grid, me.planner = sysid, GridMission(GridCfg(lat0=21.297, lon0=-157.817)), pl
+        me.peer_inv, me.peer_fire, me.dedup_hold_s, me.dedup_link_cells = {}, {}, 60.0, 2
+        me._fire_group = SA.Agent._fire_group.__get__(me)
+        for c in [(5, 5), (5, 6), (6, 6)]:          # one fire: three touching cells
+            pm.update_frame([c], [c], now=0.0)
+        pm.update_frame([(1, 1)], [(1, 1)], now=0.0)  # a separate hot cell
+        return SA.Agent._peer_fires.__get__(me), me
+
+    def ll(self, me, c):
+        from mission.geo import ne_to_latlon
+        return ne_to_latlon(*me.grid.cell_center_ne(*c), 21.297, -157.817)
+
+    def test_closer_peer_owns_the_whole_fire_only(self):
+        fires, me = self.make()
+        peer = self.ll(me, (5, 5))
+        me.peer_inv = {1: ((5, 5), peer[0], peer[1], 10.0)}
+        mine = self.ll(me, (9, 9))
+        self.assertEqual(fires(mine[0], mine[1], 10.5), {(5, 5), (5, 6), (6, 6)})   # not (1, 1): a different fire
+
+    def test_farther_peer_does_not_own_it(self):
+        fires, me = self.make()
+        far = self.ll(me, (0, 9))
+        me.peer_inv = {1: ((5, 5), far[0], far[1], 10.0)}
+        mine = self.ll(me, (6, 6))
+        self.assertEqual(fires(mine[0], mine[1], 10.5), set())
+
+    def test_hold_after_last_announcement(self):
+        fires, me = self.make()
+        peer = self.ll(me, (5, 5))
+        me.peer_inv = {1: ((5, 5), peer[0], peer[1], 10.0)}
+        mine = self.ll(me, (9, 9))
+        fires(mine[0], mine[1], 10.5)
+        me.peer_inv = {}                                                      # peer went back to coverage
+        self.assertEqual(fires(mine[0], mine[1], 60.0), {(5, 5), (5, 6), (6, 6)})  # still held (49.5 s < 60 s)
+        self.assertEqual(fires(mine[0], mine[1], 71.0), set())                # released after the hold
+
+    def test_one_cell_gap_is_one_fire(self):
+        fires, me = self.make()
+        me.planner.map.update_frame([(5, 8)], [(5, 8)], now=0.0)              # (5, 6) .. gap (5, 7) .. (5, 8): same fire
+        peer = self.ll(me, (5, 5))
+        me.peer_inv = {1: ((5, 5), peer[0], peer[1], 10.0)}
+        mine = self.ll(me, (9, 9))
+        self.assertEqual(fires(mine[0], mine[1], 10.5), {(5, 5), (5, 6), (6, 6), (5, 8)})
+
+
 class TestDetectorService(unittest.TestCase):
     def test_remote_predictor_roundtrip(self):
         from perception.detector_service import RemotePredictor, make_server

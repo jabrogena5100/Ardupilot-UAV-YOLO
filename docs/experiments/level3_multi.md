@@ -93,7 +93,7 @@ Family means over the 8 scenarios (each scenario = mean over 3 seeds; times capp
 
 Reading (pre-registered rule: direction counts only, nothing here can be significant):
 - **The shared map did not get a UAV over the fire sooner.** Model A: no consistent direction. Model B: the shared arm was
-  *later* in all 4 ignition cells (+42 s), but only 3/5 by scenario, so this is a trend against the hypothesis, not a finding. First true
+  *later* in all 4 ignition cells (+42 s), but only 5 of 8 scenarios later (3 sooner), so this is a trend against the hypothesis, not a finding. First true
   detection did not change in either family: the first true detection comes from the UAV whose half holds the fire, before the peer's
   frames could add anything (the ignition cell was always first visited by the UAV whose half it is in, except 2 Model B shared runs).
 - **What sharing did change: both UAVs converge on the fire.** Coverage fell in all 4 cells for Model A and 3/4 for Model B. Diversion to burning

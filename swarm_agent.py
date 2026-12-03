@@ -200,6 +200,16 @@ class Agent:
             raise SystemExit(f"perception.planner.share must be detections|none|obs, got {self.share!r}")
         # V2 multi-UAV investigation de-duplication: skip a hot cell a peer is already diverting to when that peer is closer
         self.dedup_investigate = bool(plcfg.get("dedup_investigate", False))
+        # Scope of de-duplication (docs/experiments/level3_multi_fire.md):
+        #   "cell" (default, Level 3 multi): skip only the exact cell a closer peer is diverting to
+        #   "fire": skip the whole fire a closer peer is diverting to = the group of cells at p >= p_keep in this UAV's map, linked
+        #           within dedup_link_cells (2), grown from the peer's announced cell; the peer keeps the fire while it announces any cell in it, plus dedup_hold_s
+        self.dedup_scope = str(plcfg.get("dedup_scope", "cell"))
+        if self.dedup_scope not in ("cell", "fire"):
+            raise SystemExit(f"perception.planner.dedup_scope must be cell|fire, got {self.dedup_scope!r}")
+        self.dedup_hold_s = float(plcfg.get("dedup_hold_s", pcfg.get("investigate_cooldown_s", 0.0)))
+        self.dedup_link_cells = int(plcfg.get("dedup_link_cells", 2))   # hot cells this close (Chebyshev) belong to one fire
+        self.peer_fire: Dict[int, Tuple[Tuple[int, int], float]] = {}   # sys -> (last announced cell of a fire it owns, t)
         self.peer_inv: Dict[int, Tuple[Tuple[int, int], float, float, float]] = {}   # sys -> (cell, lat, lon, t)
         self._inv_target: Optional[Tuple[int, int]] = None
         self._n_peer_obs = 0
@@ -523,6 +533,52 @@ class Agent:
                 out.add(cell)
         return out
 
+    def _fire_group(self, seed: Tuple[int, int], now: float) -> set:
+        """The fire around `seed`: cells at p >= p_keep in this UAV's map, linked when within dedup_link_cells (Chebyshev) of each
+        other, grown from `seed` (always included). A link of 2 bridges a one-cell gap, e.g. a burnt-out cell that no longer smokes."""
+        pm = getattr(self.planner, "map", None)
+        hot = {c for c, _p in pm.cells_above(self.planner.p_keep, now)} if pm is not None else set()
+        k = int(getattr(self, "dedup_link_cells", 1))
+        group, stack = {seed}, [seed]
+        while stack:
+            i, j = stack.pop()
+            for di in range(-k, k + 1):
+                for dj in range(-k, k + 1):
+                    c = (i + di, j + dj)
+                    if c in hot and c not in group:
+                        group.add(c)
+                        stack.append(c)
+        return group
+
+    def _peer_fires(self, lat: float, lon: float, now: float, fresh_s: float = 3.0) -> set:
+        """Per-fire de-duplication: cells of every fire a peer owns. A peer takes a fire when it announces a cell in it and is
+        closer to the fire than this UAV (distance to the nearest cell centre of the group; ties go to the lower sysid). It keeps the
+        fire while it announces cells in it, and for dedup_hold_s after its last announcement."""
+        me = int(self.sysid or 0)
+        mn, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+        for sid, (cell, plat, plon, t) in list(self.peer_inv.items()):
+            if now - t > fresh_s:
+                self.peer_inv.pop(sid, None)
+                continue
+            group = self._fire_group(cell, now)
+            owned = self.peer_fire.get(sid)
+            if owned is not None and now - owned[1] <= self.dedup_hold_s and owned[0] in group:
+                self.peer_fire[sid] = (cell, now)            # still on the fire it owns
+                continue
+            pn, pe = latlon_to_ne(plat, plon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+            centres = [self.grid.cell_center_ne(*c) for c in group]
+            d_me = min(math.hypot(cn - mn, ce - me_e) for cn, ce in centres)
+            d_peer = min(math.hypot(cn - pn, ce - pe) for cn, ce in centres)
+            if d_peer < d_me - 1.0 or (abs(d_peer - d_me) <= 1.0 and sid < me):
+                self.peer_fire[sid] = (cell, now)
+        out = set()
+        for sid, (cell, t) in list(self.peer_fire.items()):
+            if now - t > self.dedup_hold_s:
+                self.peer_fire.pop(sid, None)
+                continue
+            out |= self._fire_group(cell, now)
+        return out
+
     def _prune(self, now: float) -> None:
         for k in [k for k, exp in self.neighbor_visits.items() if exp <= now]:
             self.neighbor_visits.pop(k, None)
@@ -661,7 +717,7 @@ class Agent:
             ci, cj = self.grid.pos_to_cell(lat, lon)
             avoid_inv = set(self.bitmap.merged_avoid)
             if self.dedup_investigate:
-                avoid_inv |= self._peer_investigating(lat, lon, now)
+                avoid_inv |= (self._peer_fires(lat, lon, now) if self.dedup_scope == "fire" else self._peer_investigating(lat, lon, now))
             hot = self.planner.choose((ci, cj), avoid=avoid_inv)
             self._inv_target = hot
             if hot is not None:

@@ -88,14 +88,22 @@ drones chasing the same square: the closer one goes. 104 flights again, 21 hours
 | share of the area flown over in 10 min | 47% | 41% | 31% | 36% | 30% |
 | squares wrongly marked "probably burning" | – | 0.21 | 0.08 | 1.92 | 1.21 |
 
+**In plain words:** sharing didn't get a drone to the fire sooner. It pulled the second drone onto the same fire, so less area was
+watched. But it made the map more accurate: fewer squares were wrongly marked "probably burning" (Model A 0.21 → 0.08, Model B
+1.92 → 1.21 per flight).
+
 How to say it: "We expected sharing to get a drone to the fire faster, because two cameras supply the evidence twice as fast. It
 didn't. The drone whose half holds the fire sees it first either way. What sharing did was bring the *second* drone over to the fire
-as well. Time spent over burning squares doubled, and the rest of the area got less attention. Sharing also halved the false
-'probably burning' squares. Whether you want both drones on the fire is a mission choice: it is good for tracking a fire, bad for finding a second one."
+as well. Time spent over burning squares doubled, and the rest of the area got less attention. In exchange, the shared map was more
+accurate, with fewer false 'probably burning' squares. Whether you want both drones on the fire is a mission choice: it is good for
+tracking a fire, bad for finding a second one."
+
+Why the second drone came: the "closer drone goes" rule was decided per *square*. A fire covers several squares, so when drone 1 headed
+for one burning square, drone 2 took the next one. A follow-up decides it per *fire* instead (`docs/experiments/level3_multi_fire.md`).
 
 Honest details:
 - With Model B, sharing was slower to the fire in all 4 fire locations (by 42 s on average). That is a trend, not a proven effect
-  (only 3 of 8 scenarios agree). One plausible reason we measured: a drone now also chases the other drone's false alarms, which lie in
+  (5 of 8 scenarios agree, 3 point the other way). One plausible reason we measured: a drone now also chases the other drone's false alarms, which lie in
   the far half of the map.
 - We checked that sharing really happened: with sharing, the two drones' maps differ by 0.0005 per square; without it, by 0.02-0.03.
 - Two drones on patrol are even harder to beat than one (157 s vs 197 s). Model A matches the two-drone patrol, and Model B is behind it in
