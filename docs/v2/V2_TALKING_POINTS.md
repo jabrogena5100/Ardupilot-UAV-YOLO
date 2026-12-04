@@ -164,6 +164,18 @@ buttons:
 Note for questions: the paths come from the simulator's own logs. For two-drone runs, the drones' log clock is fitted to the
 ground station's clock (the simulator ran 1-6% slow under detector load); the remaining mismatch is under 1 s typically and is shown on the page.
 
+## 5b. Live mission control (one real flight, live)
+
+`python3 demo_live.py` flies one two-drone flight on the laptop (ArduPilot simulator, real detector on the CPU) and shows it at
+`http://localhost:8080/live.html`: drones and their paths, the drones' map as a heatmap with percentages, the real fire as a flickering
+outline (hidden from the drones), each detection as a ring (green = right, red = wrong), and a scoreboard (first smoke detection,
+first drone over the fire, area flown over, right / wrong detections, squares wrongly marked "likely fire").
+
+How to say it: "This is not a recording. These are two simulated drones flying now, and the detector is looking at each camera frame
+as we watch. Under each number is the average we recorded for this exact setup and fire location, so you can see the live flight is
+typical." In the test flight (Model A, scenario 2001) the first detection came at 44 s (recorded 43 s) and a drone was over the fire
+at 51 s (recorded 52 s). It is one flight: don't draw conclusions from it. Detector flights vary by about a minute from run to run.
+
 ## 6. What we will not claim
 
 - No statistical significance for flight results: 4 fire locations is too few, and we say so up front.

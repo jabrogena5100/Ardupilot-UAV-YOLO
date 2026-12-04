@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wildfire Monitoring: Mission Control (live)</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+      body { overflow-x: hidden; }
+      header { background: #000; border-bottom: 2px solid var(--accent); padding: 8px var(--pad); flex-wrap: wrap; }
+      header h1 { font-size: 18px; font-weight: 800; }
+      header h1 .live { color: #000; background: var(--bad); border-radius: 4px; padding: 1px 7px; margin-right: 8px; font-size: 13px; letter-spacing: .08em; vertical-align: 2px; }
+      header h1 .live.off { background: var(--ink-dim); }
+      .arm { font-size: 14px; color: var(--ink-dim); } .arm b { color: var(--accent); font-size: 16px; }
+      .wrap { display: grid; grid-template-columns: auto minmax(330px, 1fr); gap: var(--pad); padding: 10px var(--pad); align-items: start; }
+      @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } }
+      .mapbox { position: relative; width: min(calc(100vh - 104px), 62vw); }
+      @media (max-width: 980px) { .mapbox { width: 100%; } }
+      canvas#map { display: block; width: 100%; height: auto; aspect-ratio: 1; background: #000; border-radius: 6px; }
+      .keyline { display: flex; flex-wrap: wrap; gap: 3px 14px; font-size: 12px; color: var(--ink-dim); margin-top: 6px; }
+      .keyline span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+      .keyline i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; flex: none; }
+      .keyline label { cursor: pointer; display: inline-flex; gap: 5px; align-items: center; }
+      .col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+      .score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+      .score .stat { background: var(--panel-2); border-radius: 6px; padding: 7px 10px; border-left: 3px solid transparent; }
+      .score .stat.hit { border-left-color: var(--accent); }
+      .score .k { color: var(--ink-dim); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; line-height: 1.2; }
+      .score .v { font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.25; }
+      .score .r { color: var(--ink-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+      .score .stat.hit .v { color: var(--accent); }
+      .panel { padding: 10px 12px; }
+      h2 { margin: 0 0 6px; font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: .06em; }
+      .uav { display: grid; grid-template-columns: 30px 1fr auto; gap: 0 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+      .uav:first-of-type { border-top: 0; padding-top: 0; }
+      .uav .badge-n { grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; color: #000; }
+      .uav .name { font-weight: 700; } .uav .name small { font-weight: 400; color: var(--ink-dim); margin-left: 6px; }
+      .uav .doing { font-size: 13px; } .uav .doing.inv { color: var(--accent); font-weight: 700; }
+      .uav .nums { grid-row: span 2; font-variant-numeric: tabular-nums; text-align: right; font-size: 12px; color: var(--ink-dim); }
+      .uav .nums b { color: var(--ink); font-size: 15px; }
+      .uav.stale { opacity: .45; }
+      .feed { font-size: 13px; max-height: 162px; overflow: hidden; }
+      .feed div { display: grid; grid-template-columns: 54px 22px 1fr auto; gap: 6px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+      .feed .ok { color: var(--drone); font-weight: 800; } .feed .no { color: var(--bad); font-weight: 800; }
+      .feed .dim { color: var(--ink-dim); }
+      .status { font-size: 13px; color: var(--warn); } .status:empty { display: none; }
+      .foot { font-size: 11px; color: var(--ink-dim); }
+      details.panel summary { cursor: pointer; font-weight: 600; color: var(--ink-dim); font-size: 12px; }
+      details .note p { margin: 6px 0 0; font-size: 12px; color: var(--ink-dim); } details .note b { color: var(--ink); }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1><span class="live off" id="livetag">LIVE</span>Autonomous Wildfire Monitoring · Mission Control</h1>
+      <div class="arm" id="arm"></div>
+      <div class="head-right"><span id="conn" class="badge badge-bad">connecting</span></div>
+    </header>
+    <div class="wrap">
+      <section class="mapbox">
+        <canvas id="map" width="900" height="900" aria-label="monitoring region map"></canvas>
+        <div class="keyline">
+          <label><input type="checkbox" id="l-belief" checked /><i style="background:linear-gradient(90deg,rgba(255,212,0,.25),#ff2d2d)"></i>drones' map: chance of fire</label>
+          <label><input type="checkbox" id="l-truth" checked /><i style="border:3px solid #ff5722;background:none"></i>real fire (simulated, hidden from drones)</label>
+          <span><i style="background:rgba(110,62,40,.9)"></i>burnt</span>
+          <span><i style="background:rgba(255,255,255,.14)"></i>flown over</span>
+          <span><i style="border:2px dashed #888;background:none"></i>each drone's half</span>
+          <span><i style="border-radius:50%;border:2px solid #35d07f;background:none"></i>/<i style="border-radius:50%;border:2px solid #f4564a;background:none"></i>detection right / wrong</span>
+        </div>
+      </section>
+      <section class="col">
+        <div class="status" id="status"></div>
+        <div class="score" id="score"></div>
+        <div class="foot" id="recnote"></div>
+        <div class="panel"><h2>Drones</h2><div id="fleet"></div></div>
+        <div class="panel"><h2>Smoke detections <span class="dim" id="detcount" style="color:var(--ink-dim);text-transform:none;letter-spacing:0"></span></h2><div class="feed" id="feed"></div></div>
+        <details class="panel"><summary>What is real, what is simulated</summary><div class="note" id="truth"></div></details>
+      </section>
+    </div>
+    <script src="live.js"></script>
+  </body>
+</html>

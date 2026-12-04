@@ -8,6 +8,11 @@ Materials:
 - Replay page: `docs/demo/v2_replay.html` (opens offline in any browser; nothing to install). Each preset button jumps to a chosen
   scenario and moment and shows a one-line "what to look for".
 - V1 replay (if asked about V1): `docs/demo/level3_final_replay.html`.
+- Live mission control (optional, needs the laptop with SITL and the checkpoints): `python3 demo_live.py` then
+  `http://localhost:8080/live.html`. One real two-drone flight (Model A, shared map, per-fire rule, scenario 2001 by default;
+  `--model B`, `--model patrol`, `--dedup cell`, `--scenario <seed>`). Start it **~3 minutes before** you want to show it (2 min boot).
+  The fire is found within about a minute in scenario 2001. Each score tile shows the recorded average for the same setup and
+  scenario underneath, so the live flight can be read against the experiment. If the laptop struggles, fall back to the replay page.
 
 ## Suggested order (about 12 minutes)
 

@@ -658,3 +658,15 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
   same direction in 4/4 cells; no change in time to the fire or first detection; slightly more never-burning cells at p >= 0.5.
   Re-flown per-cell arms reproduce Level 3 multi within ~5 s. Talking points §4 updated. Deck slide for this not yet updated.
 
+## 2026-12-04 Live mission control (V2.6; CPU only, no spend)
+
+* `demo_live.py` flies one two-UAV flight built by the experiment's own config code (`eval/level3_multi_fire.make_config`: halves, shared
+  detector service, map planner, held-out scenario, oracle off; `--model A|B|patrol`, `--dedup fire|cell`, `--scenario`) and serves
+  `dashboard/static/live.html`: drones and paths, the drones' map with percentages, the true fire as an outline, detection rings scored at
+  ingest, a scoreboard, and under each number the recorded mean for the same arm family and scenario (`docs/experiments/level3_multi_fire/per_run.csv`).
+* `dashboard/server.py` (still read-only, stdlib): passes POSE `inv` through and records "first drone over a burning cell" from the FOG_STATE stream (`live` in `/api/state`).
+* Tested: `tests/test_demo_live.py` (live config == experiment config except the tag; scoreboard; pages served). One full flight run
+  (Model A, per fire, scenario 2001; `local_data/demo_live/20261204-090133-live-mf-A0F-2001/`): first detection 44 s (recorded mean 43 s), drone
+  over fire 51 s (52 s), coverage 45% (46%), 22 right / 0 wrong; clean shutdown. Checked at 1366 x 768 in headless Chromium.
+  Demonstration only; not analysed as a result.
+

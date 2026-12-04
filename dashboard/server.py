@@ -59,6 +59,29 @@ class Mirror:
         self.ended: Optional[str] = None
         self.packets = 0
         self.trails: Dict[str, List[List[float]]] = {}   # sys -> [[t, lat, lon], ...], every 0.5 s of received POSE, bounded
+        # live.html scoreboard: events fog does not keep, seen in the FOG_STATE stream (display only; results come from the run's CSVs)
+        self.live: Dict[str, Any] = {"first_over_fire_t": None, "first_over_fire_sys": None}
+
+    def _score(self, m: Dict[str, Any]) -> None:
+        """First run-clock time a UAV's grid cell (fog's view) was burning. Reset when the run clock goes backwards (new run)."""
+        t = m.get("t")
+        if t is None:
+            return
+        prev = self.fog.get("t") if self.fog else None
+        if prev is not None and float(t) + 5 < float(prev):
+            self.live = {"first_over_fire_t": None, "first_over_fire_sys": None}
+            self.trails = {}
+        if self.live["first_over_fire_t"] is not None or float(t) <= 0:
+            return
+        N, fire = int(m.get("N") or 0), str(m.get("fire") or "")
+        for sid, a in (m.get("agents") or {}).items():
+            c = a.get("cell")
+            if not c or not N:
+                continue
+            k = int(c[0]) * N + int(c[1])                   # same bit index as fog, comms/schema.py and the pages: i*N + j
+            if 0 <= k < len(fire) and fire[k] == "1":
+                self.live = {"first_over_fire_t": round(float(t), 1), "first_over_fire_sys": sid}
+                return
 
     def ingest(self, m: Dict[str, Any]) -> None:
         typ = m.get("type")
@@ -66,6 +89,7 @@ class Mirror:
             self.packets += 1
 
             if typ == schema.FOG_STATE:
+                self._score(m)
                 self.fog = m
                 self.fog_seen_at = time.time()
 
@@ -79,6 +103,7 @@ class Mirror:
                     "hdg": m.get("hdg"), "batt": m.get("batt"), "mode": m.get("mode"),
                     "mission": m.get("mission"), "strat": m.get("strat"),
                     "cell": m.get("cell"), "claim": m.get("claim"),
+                    "inv": m.get("inv"),        # V2: cell this UAV is diverting to check (absent = searching)
                     "last_t": m.get("t", time.time()),
                 })
                 self.agents[sid] = a
@@ -131,6 +156,7 @@ class Mirror:
                 "agents": agents,
                 "detections": self.detections[-40:],
                 "ended": self.ended,
+                "live": dict(self.live),
                 "packets": self.packets,
                 "server_time": now,
             }
@@ -177,7 +203,7 @@ def make_handler(mirror: Mirror, demo_meta: Optional[Dict[str, Any]] = None):
                 self._send(200, "application/json", body)
                 return
 
-            if path == "/api/demo":      # only present for the multi-UAV demonstration (demo_multi.py passes --demo-meta)
+            if path == "/api/demo":      # only present for the demonstrations (demo_multi.py / demo_live.py pass --demo-meta)
                 if demo_meta is None:
                     self._send(404, "text/plain", b"no demo metadata")
                 else:
