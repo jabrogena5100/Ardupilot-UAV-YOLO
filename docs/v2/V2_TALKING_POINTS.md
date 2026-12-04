@@ -99,7 +99,23 @@ accurate, with fewer false 'probably burning' squares. Whether you want both dro
 tracking a fire, bad for finding a second one."
 
 Why the second drone came: the "closer drone goes" rule was decided per *square*. A fire covers several squares, so when drone 1 headed
-for one burning square, drone 2 took the next one. A follow-up decides it per *fire* instead (`docs/experiments/level3_multi_fire.md`).
+for one burning square, drone 2 took the next one.
+
+**Follow-up: "closer drone goes" per fire** (`docs/experiments/level3_multi_fire.md`, written before the runs; 104 more flights, all
+completed). Now a whole fire belongs to one drone, and the other drone keeps searching its own half.
+
+| shared map | Model A, per square | Model A, per fire | Model B, per square | Model B, per fire | 2-drone patrol |
+|---|---|---|---|---|---|
+| share of the area flown over in 10 min | 29% | 42% | 28% | 34% | 47% |
+| seconds a drone spent over the *other* drone's half | 254 | 19 | 265 | 174 | 0 |
+| time until a drone is over the fire | 144 s | 149 s | 275 s | 276 s | 157 s |
+| squares wrongly marked "probably burning" | 0.04 | 0.29 | 0.88 | 1.62 | – |
+
+How to say it: "Once the rule was per fire, the second drone stayed on its own half, and we got most of the lost area back, with no
+delay in finding the fire. The price is a slightly less accurate map, because only one drone looks at the fire area." Same direction in
+all 4 fire locations for both models; a trend, not a proven effect. With Model B the second drone still crosses over sometimes (174 s);
+we haven't pinned down why. The per-square arms were re-flown in the same queue and landed within about 5 s of the first queue, so this
+comparison is not hit by the run-to-run noise we saw in v2c.
 
 Honest details:
 - With Model B, sharing was slower to the fire in all 4 fire locations (by 42 s on average). That is a trend, not a proven effect

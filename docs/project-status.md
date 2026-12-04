@@ -1,6 +1,6 @@
 # Project Status — ECE 496 AI-Enabled Autonomous Wildfire Monitoring
 
-**Last updated:** 2026-12-03 (V2: Level 3 v2, data efficiency, multi-UAV and v2c (mixed detectors in flight) complete; see the dated V2 entries at the end). V1 (below) is frozen as `baseline-L1-3-v1`; external validation (FireMan primary, FASDD smoke-positive) is exploratory and provisional.
+**Last updated:** 2026-12-04 (V2: Level 3 v2, data efficiency, multi-UAV (+ per-fire follow-up) and v2c (mixed detectors in flight) complete; see the dated V2 entries at the end). V1 (below) is frozen as `baseline-L1-3-v1`; external validation (FireMan primary, FASDD smoke-positive) is exploratory and provisional.
 
 This file is the primary source for current progress and immediate next tasks. `CLAUDE.md` holds the rules; `models/MODELS.md` is authoritative for checkpoint provenance. Always verify claims here against the repo (`git status`, `wc -l`, hashes) before acting.
 
@@ -649,3 +649,12 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
 * Reproducibility finding: patrol reproduces within 4 s, Model B does not (family mean 320 -> 252 s with nothing changed), so single-queue
   detector-arm first-visit numbers carry about +/- 70 s of run-to-run noise. Noted in `level3_v2.md` (follow-up) and the talking points.
 * Talking points §4b, presentation guide items 9-11, deck slide filled. SITL clock-rate check not repeated for v2c.
+
+## 2026-12-04 Multi-UAV per-fire de-duplication follow-up results (CPU only, no spend)
+
+* Queue 104/104 ok (`local_data/level3_multi_fire/final/`); one laptop crash at run 56, resumed, partial run moved to `.stale*` and re-flown.
+* `docs/experiments/level3_multi_fire.md` Results; tables in `docs/experiments/level3_multi_fire/`. Per-fire "closer UAV goes" keeps the
+  second UAV on its half (cross-half diversion A 254 -> 19 s, B 265 -> 174 s), coverage A 0.29 -> 0.42, B 0.28 -> 0.34 (patrol2 0.47),
+  same direction in 4/4 cells; no change in time to the fire or first detection; slightly more never-burning cells at p >= 0.5.
+  Re-flown per-cell arms reproduce Level 3 multi within ~5 s. Talking points §4 updated. Deck slide for this not yet updated.
+
