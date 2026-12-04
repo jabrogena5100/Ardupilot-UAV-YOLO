@@ -46,18 +46,35 @@ def _fog(t, cell, fire="0" * 100, N=10):
 
 
 class ScoreTest(unittest.TestCase):
-    def test_first_over_fire_and_reset(self):
+    def test_first_burning_visit_and_reset_without_ignition(self):
         m = srv.Mirror()
         fire = ["0"] * 100
         fire[3 * 10 + 2] = "1"                                 # cell (3, 2) burning: index i*N + j
         fire = "".join(fire)
         m.ingest(_fog(10.0, [2, 3], fire))                      # transposed cell: not over the fire
-        self.assertIsNone(m.view()["live"]["first_over_fire_t"])
+        self.assertIsNone(m.view()["live"]["first_visit_t"])
         m.ingest(_fog(20.0, [3, 2], fire))
         m.ingest(_fog(30.0, [3, 2], fire))
-        self.assertEqual(m.view()["live"]["first_over_fire_t"], 20.0)
+        self.assertEqual(m.view()["live"]["first_visit_t"], 20.0)
         m.ingest(_fog(0.5, [0, 0], fire))                       # clock went back: new run
-        self.assertIsNone(m.view()["live"]["first_over_fire_t"])
+        self.assertIsNone(m.view()["live"]["first_visit_t"])
+
+    def test_ignition_cell_endpoint(self):
+        m = srv.Mirror(ignition=[[3, 2]])
+        fire = ["0"] * 100
+        fire[4 * 10 + 2] = "1"                                 # fire has spread to (4, 2); the ignition cell (3, 2) is what counts
+        fire = "".join(fire)
+        m.ingest(_fog(10.0, [4, 2], fire))
+        self.assertIsNone(m.view()["live"]["first_visit_t"])
+        m.ingest(_fog(15.0, [3, 2], fire))                      # ignition cell, even though it is not burning in this snapshot
+        self.assertEqual(m.view()["live"]["first_visit_t"], 15.0)
+        self.assertEqual(m.view()["live"]["first_visit_of"], "ignition cell")
+
+    def test_recorded_caps_unobserved_at_600(self):
+        r = DL.recorded("B2s0F", 2004)                          # 2 of 3 Model B flights never visited the ignition cell
+        self.assertEqual(r["ign_first_visit_censored"], 2)
+        self.assertGreater(r["ign_first_visit_s"], 400)
+        self.assertIsNone(DL.recorded("patrol2", 2001)["first_true_det_s"])
 
     def test_inv_passes_through_and_page_served(self):
         m = srv.Mirror()

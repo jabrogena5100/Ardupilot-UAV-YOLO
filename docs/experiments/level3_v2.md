@@ -90,3 +90,15 @@ None of these differences is reported as significant (4 clusters; smallest possi
 reproduced to within 4 s per scenario; Model B did not (median |difference| 34 s per run; family mean 320 -> 252 s; never-reached
 4/24 -> 1/24). Model B was again slower than the patrol (+56 s, 4/4 cells), so the direction above held; the size of the Model B
 numbers here carries roughly +/- 70 s of run-to-run noise.
+
+## Post-audit notes (Codex read-only audit, 2026-12-04; `docs/handoffs/v2_audit.md`, verdict ACCEPT WITH CORRECTIONS)
+
+- **Map-quality metric, clarification of the registered wording.** The pre-registration says cells "that never burned". The analyzer
+  (`eval/level3_v2_analyze.py`, `false_go_cells`) counts cells that reached p >= 0.5 with **no burned cell within one cell (Chebyshev 1)**,
+  which is stricter than "never burned" (a cell next to the fire is not counted as wrong). The Results already state the neighbourhood
+  definition; this note records that it differs from the registered wording.
+- **"Every pre-registered measure" for Model B is corrected:** the map helped on ignition visit, false-target time and first true detection;
+  coverage was essentially unchanged (-0.5 points, 3/1 cells), so it did not help on every measure.
+- **Supplemental, not pre-registered:** "false detection records per run" and true-target time (175 -> 249 s for A) are descriptive.
+- Model B with the map is still +123 s behind the patrol on ignition visit (8/8 scenarios); the talking points no longer claim anything
+  about larger areas, which these runs did not test.

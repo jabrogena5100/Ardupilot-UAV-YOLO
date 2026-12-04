@@ -156,21 +156,24 @@ function render() {
   else if (!(w.t > 0) && !s.ended) st = "Drones climbing to altitude; the clock and the fire start when both are up.";
   el("status").textContent = st;
 
-  const rec = (v, f) => (R.n ? "recorded avg " + (v == null ? "—" : f(v)) : "");
-  const fireT = (s.live || {}).first_over_fire_t, detT = w.first_detection_t;
+  // Recorded benchmarks use the experiment's own endpoints: times capped at 10:00 (never reached = 10:00, a lower bound), coverage at 10:00.
+  const rec = (v, f, cens) => (R.n ? "recorded avg " + (v == null ? "—" : f(v)) + (cens ? ` (${cens} of ${R.n} never: counted as ${mmss(R.cap_s)})` : "") : "");
+  const L = s.live || {}, visitT = L.first_visit_t, detT = w.first_detection_t;
+  const visitLabel = L.first_visit_of === "burning cell" ? "First drone over a burning square" : "First drone over the ignition square";
   let wrong = 0;
   for (const [i, j, p] of w.belief || []) if (p >= 0.5 && fireAt(w.fire, N, i, j) === 0) wrong++;
   const perc = META.perception;
   el("score").innerHTML = [
     tile("Mission clock", mmss(w.t) + `<span style="font-size:14px;color:var(--ink-dim)"> / ${mmss(META.duration_s)}</span>`, `scenario ${META.scenario}`),
-    tile("First smoke detection", perc ? secs(detT) : "no detector", perc ? rec(R.first_true_det_s, secs) : "", detT != null),
-    tile("First drone over fire", secs(fireT), rec(R.ign_first_visit_s, secs), fireT != null),
-    tile("Area flown over", pctf(w.visited_frac), rec(R.visited_frac, pctf)),
+    tile("First correct detection", perc ? secs(detT) : "no detector", perc ? rec(R.first_true_det_s, secs, R.first_true_det_censored) : "", detT != null),
+    tile(visitLabel, secs(visitT), L.first_visit_of === "burning cell" ? "" : rec(R.ign_first_visit_s, secs, R.ign_first_visit_censored), visitT != null),
+    tile("Area flown over", pctf(w.visited_frac), R.n ? "recorded avg at 10:00: " + pctf(R.visited_frac) : ""),
     tile("Detections right / wrong", perc ? `${w.det_true ?? 0} / <span style="color:${(w.det_false || 0) ? "var(--bad)" : "inherit"}">${w.det_false ?? 0}</span>` : "—",
-      perc ? (R.n ? "recorded avg wrong " + (R.det_false == null ? "—" : Math.round(R.det_false)) : "") : ""),
-    tile("Squares wrongly 'likely fire'", perc ? String(wrong) : "—", perc ? "map ≥ 50% on unburnt ground, now" : ""),
+      perc ? (R.n ? "recorded avg wrong by 10:00: " + (R.det_false == null ? "—" : Math.round(R.det_false)) : "") : ""),
+    tile("Squares wrongly 'likely fire'", perc ? String(wrong) : "—", perc ? "map ≥ 50% on unburnt ground, now (no recorded comparison)" : ""),
   ].join("");
-  el("recnote").textContent = R.n ? `Recorded = mean of ${R.n} flight${R.n > 1 ? "s" : ""} of this setup in this scenario (${R.source}). One live flight can differ by about a minute.` : "";
+  el("recnote").textContent = R.n ? `One simulated demonstration flight${perc ? " (checkpoint seed 0)" : ""} next to recorded benchmarks: the mean of ${R.n} recorded flight${R.n > 1 ? "s" : ""} `
+    + `of this setup in this scenario${R.n > 1 && perc ? " (3 checkpoint seeds)" : ""}, ${R.source}. A single flight can differ by a minute or more.` : "";
 
   const vis = bitmapToSet(w.vis, N);
   el("fleet").innerHTML = META.uavs.map((u) => {

@@ -150,3 +150,11 @@ With two UAVs, pooling both cameras into one map **did not get a UAV over the fi
 detection. For Model B it trended later. What sharing reliably did was pull the second UAV onto the fire: diversion to burning cells
 roughly doubled and coverage of the rest of the area fell. It also cut the number of falsely "hot" cells. Two UAVs patrolling remain
 hard to beat in this 1-mile area. Model A with either map matches the patrol, and Model B falls behind it.
+
+## Post-audit notes (Codex read-only audit, 2026-12-04; `docs/handoffs/v2_audit.md`, verdict ACCEPT WITH CORRECTIONS)
+
+- **Supplemental, added during the queue (`9e1c94b`), not pre-registered:** map disagreement, convergence and the cross-half summaries.
+  Shared-map disagreement is 0.0007 (A) and 0.0005 (B) per cell; private 0.0195 / 0.0271.
+- **Wording:** "time spent watching burning squares" (237 -> 491 s, 251 -> 437 s) is HUD time with a fire-associated *target*, summed over
+  both UAVs; say "diversion toward fire-associated targets roughly doubled", not time overhead or tracking quality.
+- Arrival times are "first visit of the ignition cell, capped at 600 s"; misses are "ignition cell unvisited by 600 s".

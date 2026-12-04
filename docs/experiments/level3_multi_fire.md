@@ -95,25 +95,36 @@ Family means (8 scenarios, 3 seeds each; times capped at 600 s are lower bounds)
 | never-burning cells at p >= 0.5 | - | 0.04 | 0.29 | 0.88 | 1.62 |
 | ignition not visited by 600 s | 0/8 | 0/24 | 0/24 | 4/24 | 5/24 |
 
-1. **Primary: yes, per-fire de-duplication keeps the second UAV on its own half.** All three measures move the expected way for both
+1. **Primary: per-fire de-duplication reduced cross-half diversion and raised coverage.** All three measures move the expected way for both
    models in all 4 ignition cells: coverage AF - AS +0.12 (8/8 scenarios), BF - BS +0.06 (7/8); time diverting into the other half
    AF - AS -235 s (8/8), BF - BS -91 s (7/8); both UAVs on the fire at once AF - AS -146 s (7/8, one tie), BF - BS -124 s (8/8).
-   For Model A the second UAV almost never leaves its half (19 s). For Model B it still does (174 s); not diagnosed. A likely reason, not
+   (b) and (c) are approximate HUD seconds in which a UAV's current *target* was a cell within one cell of an eventually burned cell
+   (in the other half, for (b)); (c) aligns the two HUD logs by line index. They measure targeting, not time spent overhead.
+   For Model A the second UAV rarely targets the other half (19 s). For Model B it still does (174 s); not diagnosed. A possible reason, not
    checked: its false alarms near the fire make the fire's group change shape, so the "the other UAV has this fire" hold drops out.
    Coverage stays below `patrol2` in all 8 scenarios for every arm (AF 0.415 vs 0.469): the UAV that owns the fire still spends its time on it.
-2. **Cost check: no cost in finding the fire.** First visit of the ignition cell: AF - AS +4 s, BF - BS +0.2 s, both 2/2 of 4 cells
-   (no direction). First true detection: unchanged (106 / 106 s, 115 / 116 s). False-target diversion: AF - AS +1.4 s (negligible),
+2. **Cost check: timing changed little, with mixed directions.** First visit of the ignition cell (capped at 600 s): AF - AS +4.4 s,
+   BF - BS +0.2 s, both 2/2 of 4 cells (no direction); BF - BS 3 earlier / 5 later by scenario, and BF misses rose 4/24 -> 5/24. First true detection: unchanged (106 / 106 s, 115 / 116 s). False-target diversion: AF - AS +1.4 s (negligible),
    BF - BS +16 s, mixed direction (1/3 cells, 3/5 scenarios).
 3. **Map accuracy: slightly worse.** Never-burning cells at p >= 0.5 rise for both models (AF - AS +0.25 per flight, no cell lower;
    BF - BS +0.75, 0/4 cells lower, 6 of 8 scenarios higher). With one UAV instead of two looking at the fire area, wrong cells get fewer
-   second looks to correct them. Time for the ignition cell's belief to reach 0.5 is unchanged (AF - AS +1 s, BF - BS -8 s, mixed).
+   second looks to correct them (a hypothesis, not measured). Time for the ignition cell's belief to reach 0.5 is unchanged (AF - AS +1 s, BF - BS -8 s, mixed).
 4. **Against the patrol:** unchanged from Level 3 multi. AF matches `patrol2` (-8 s, 2/2 cells); BF is slower in every cell and every
    scenario (+118 s), as BS is.
-5. **Reproducibility (descriptive), unlike Level 3 v2c this time:** `patrol2` is identical to Level 3 multi (coverage 0.469, first visit 157 s).
-   AS 0.308 -> 0.294 coverage, 149 -> 144 s; BS 0.299 -> 0.276, 280 -> 275 s. The re-flown per-cell arms land within about 5 s of the earlier queue.
+5. **Reproducibility (descriptive):** `patrol2` reproduces (coverage 0.469 both times, first visit 157 s; paired per-run change at most 1.3 s).
+   AS 0.308 -> 0.294 coverage, family mean first visit 149 -> 144 s; BS 0.299 -> 0.276, 280 -> 275 s. **Family means agree within about 5 s, but
+   individual detector flights do not:** pairing the two queues by arm and scenario, the median absolute change in first visit is 2.4 s
+   for A (max 128 s) and 62 s for B (max 328 s), and B's misses went 1/24 -> 4/24. As in v2c, detector-arm flights carry run-to-run noise;
+   the F-vs-S contrast rests on the concurrent per-cell arms flown in this queue, not on agreement with the earlier one.
 
-**In one sentence:** deciding "the closer UAV goes" per fire instead of per cell gets most of the lost coverage back (Model A from 29% to
-42% of the area, patrol 47%) at no cost in time to find the fire, and makes the shared map a little less accurate.
+**In one sentence:** deciding "the closer UAV goes" per fire instead of per cell reduced cross-half diversion and raised coverage by about
+12 points for Model A (29% -> 42%; patrol 47%) and 6 points for Model B (28% -> 34%), with little change in time to the ignition cell
+(mixed directions), and left slightly more wrongly "likely fire" cells on the shared map.
+
+**Sensitivity (added after the Codex audit, 2026-12-04): scenario 2004 omitted.** The smoke run that set the link distance used held-out
+scenario 2004 (see the amendment above). Without 2004 (7 scenarios, cells still 4): coverage AF - AS +0.121 (4/4 cells, 7/7 scenarios),
+BF - BS +0.048 (4/4, 6/7); other-half diversion AF - AS -236 s (4/4, 7/7), BF - BS -71 s (**3/1 cells**, 6/7); both at once AF - AS -142 s
+(4/4, 6/7, one tie), BF - BS -96 s (4/4, 7/7). Every primary direction holds except Model B's cross-half diversion, which falls in 3 of 4 cells.
 
 Logging note: the agents' end-of-run `map: share=... dedup=...` summary line is missing in most runs of every arm (the agent is stopped
 before it prints); the arm's settings come from the per-run config, and the behaviour difference between S and F arms confirms them.

@@ -50,7 +50,7 @@ MAX_TRAIL = 4000          # positions kept per UAV for /api/trails (about 33 min
 class Mirror:
     """Thread-safe local copy of what the bus has said so far."""
 
-    def __init__(self) -> None:
+    def __init__(self, ignition: Optional[List[List[int]]] = None) -> None:
         self._lock = threading.Lock()
         self.fog: Dict[str, Any] = {}
         self.fog_seen_at: float = 0.0
@@ -59,28 +59,35 @@ class Mirror:
         self.ended: Optional[str] = None
         self.packets = 0
         self.trails: Dict[str, List[List[float]]] = {}   # sys -> [[t, lat, lon], ...], every 0.5 s of received POSE, bounded
-        # live.html scoreboard: events fog does not keep, seen in the FOG_STATE stream (display only; results come from the run's CSVs)
-        self.live: Dict[str, Any] = {"first_over_fire_t": None, "first_over_fire_sys": None}
+        # live.html scoreboard: an event fog does not keep, seen in the FOG_STATE stream (display only; results come from the run's CSVs).
+        # With the ignition cell(s) known (demo_live.py's metadata) it is the experiments' endpoint, the first visit of an ignition cell;
+        # without, the first time a UAV's cell is burning.
+        self.ignition = {(int(c[0]), int(c[1])) for c in (ignition or [])}
+        self.live: Dict[str, Any] = self._live0()
+
+    def _live0(self) -> Dict[str, Any]:
+        return {"first_visit_t": None, "first_visit_sys": None, "first_visit_of": "ignition cell" if self.ignition else "burning cell"}
 
     def _score(self, m: Dict[str, Any]) -> None:
-        """First run-clock time a UAV's grid cell (fog's view) was burning. Reset when the run clock goes backwards (new run)."""
+        """First run-clock time a UAV's grid cell (fog's view) was an ignition cell (or burning). Reset when the clock goes back (new run)."""
         t = m.get("t")
         if t is None:
             return
         prev = self.fog.get("t") if self.fog else None
         if prev is not None and float(t) + 5 < float(prev):
-            self.live = {"first_over_fire_t": None, "first_over_fire_sys": None}
+            self.live = self._live0()
             self.trails = {}
-        if self.live["first_over_fire_t"] is not None or float(t) <= 0:
+        if self.live["first_visit_t"] is not None or float(t) <= 0:
             return
         N, fire = int(m.get("N") or 0), str(m.get("fire") or "")
         for sid, a in (m.get("agents") or {}).items():
             c = a.get("cell")
             if not c or not N:
                 continue
-            k = int(c[0]) * N + int(c[1])                   # same bit index as fog, comms/schema.py and the pages: i*N + j
-            if 0 <= k < len(fire) and fire[k] == "1":
-                self.live = {"first_over_fire_t": round(float(t), 1), "first_over_fire_sys": sid}
+            ij = (int(c[0]), int(c[1]))
+            k = ij[0] * N + ij[1]                            # same bit index as fog, comms/schema.py and the pages: i*N + j
+            if (ij in self.ignition) if self.ignition else (0 <= k < len(fire) and fire[k] == "1"):
+                self.live = dict(self._live0(), first_visit_t=round(float(t), 1), first_visit_sys=sid)
                 return
 
     def ingest(self, m: Dict[str, Any]) -> None:
@@ -254,7 +261,7 @@ def main() -> None:
         print(f"[dash] ERROR: {STATIC_DIR} is missing (need index.html, app.js, style.css)")
         sys.exit(1)
 
-    mirror = Mirror()
+    mirror = Mirror(ignition=(demo_meta or {}).get("ignition"))
     stop = threading.Event()
     t = threading.Thread(target=rx_loop, args=(mirror, args.gossip_group, args.gossip_port, stop),
                          daemon=True)

@@ -670,3 +670,20 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
   over fire 51 s (52 s), coverage 45% (46%), 22 right / 0 wrong; clean shutdown. Checked at 1366 x 768 in headless Chromium.
   Demonstration only; not analysed as a result.
 
+## 2026-12-04 Codex audit of the V2 package, corrections applied; live demo tested for all three setups (CPU only, no spend)
+
+* Handoff `docs/handoffs/v2_audit.md`; Codex read-only run, log `local_data/audits/v2_codex_audit.log`. Verdict **ACCEPT WITH CORRECTIONS**,
+  six should-fix findings, no blocking ones. It recomputed all 104 multi-fire per-run rows and contrasts from the raw logs (match).
+* Applied: (1) multi-fire wording, "reduced cross-half diversion" (a targeting measure) instead of "stays on its half", coverage +12 / +6 points;
+  (2) "no cost" -> "little change, mixed directions"; the "within ~5 s, not hit by run-to-run noise" claim was **wrong** for single flights
+  (paired per-run median change A 2.4 s, B 62 s, max 328 s; verified) and is replaced; scenario-2004-omitted sensitivity added (all
+  primary directions hold except B cross-half diversion, 3/1 cells); (3) data efficiency r10 read on 2 completed seed pairs (amended rule),
+  52.5% -> 85.5%, false-box wording scoped; (4) endpoints named everywhere ("first visit of the ignition cell, capped at 600 s"), diversion
+  wording, B still +123 s vs patrol, larger-area claim dropped, figure labels regenerated; (5) post-audit notes appended to `level3_v2.md`,
+  `v2_data_efficiency.md`, `level3_multi.md`, `level3_v2c.md` (supplemental metrics, metric-definition clarification);
+  (6) live scoreboard now uses the experiment's endpoints: server scores the first visit of the ignition cell (from the demo metadata),
+  recorded means cap unobserved times at 600 s and report how many, tiles say "first correct detection" and "coverage at 10:00".
+* Live demo tests: Model B (first correct detection 33 s vs recorded 31 s, ignition-area visit 52 s vs 52 s, coverage 32% vs 34%, 134 false
+  vs recorded 90) and patrol (49 s vs 49 s, 47% vs 47%), both clean shutdowns, `local_data/demo_live/`.
+* Deck (claude.ai artifact) updated: per-fire and live slides added, corrections applied to 7 slides, two figures replaced.
+

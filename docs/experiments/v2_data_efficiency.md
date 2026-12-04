@@ -124,3 +124,15 @@ very wide: the three mixed r10 seeds score 0.40, 0.75 and 0.85). Adding syntheti
 by the rule only at r25. Where it helped, it mostly raised recall (r25: 0.36 -> 0.71) and also drew more false boxes per frame at r25 and
 r50. So the external evidence for "synthetic as a supplement" is weaker and less consistent than on Boreal; Boreal's r10 result may
 partly reflect what the two chosen Boreal clips lack. FASDD (scored in the GPU job) pointed the same way as Boreal at every fraction.
+
+## Post-audit notes (Codex read-only audit, 2026-12-04; `docs/handoffs/v2_audit.md`, verdict ACCEPT WITH CORRECTIONS)
+
+- **r10 was read under an amended rule.** The registered rule needs all 3 seed pairs to favour mixed. Real-only r10 seed 2 was
+  incomplete (epoch 661/830) and excluded, so the analyzer (`eval/v2_data_efficiency_analyze.py`) applied the rule to the **2 available
+  pairs**, with the larger SD taken from the available arm samples. Correct reading: "r10 favoured mixed on both completed pairs (available-pair
+  reading)"; arm means 0.525 (n = 2) and 0.855 (n = 3), +0.334 over the 2 matched pairs. r25, r50 and r100 readings agree with the original rule.
+- **False boxes on empty frames:** "43.1% -> 3.6%" is the share of empty frames with a false box at confidence 0.25 (r10). The direction is not
+  general: at r25 false boxes per frame rose 0.072 -> 0.196; at r100 they fell 0.227 -> 0.184.
+- **Budget wording:** runs had approximately matched image presentations, not identical compute.
+- **r50 vs r100:** the ordering alone cannot establish how much clip composition matters; it is not claimed.
+- The FireMan 20-checkpoint comparison was named in the plan but its reading was not separately pre-registered; it stays exploratory.

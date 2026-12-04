@@ -138,3 +138,11 @@ perception; for that, the offline evidence (Boreal: gain only with scarce real d
 
 Not done: the SITL clock-rate check of `level3_multi.md` was not repeated (single-UAV runs; all detector arms run the same detector load
 and the slip measured there was 2-2.5% for every detector arm).
+
+## Post-audit notes (Codex read-only audit, 2026-12-04; `docs/handoffs/v2_audit.md`, verdict ACCEPT WITH CORRECTIONS)
+
+- **Supplemental, not pre-registered:** "false detection records per run" (the 27.5 -> 0.25 headline) and true-target diversion. They are
+  descriptive; the registered outcomes are the ignition-cell visit, false-target diversion, coverage and first true detection.
+- **Name the event:** 145 s is C100's *first correct detection*; 165 s is when its ignition-cell belief crossed 50%. "182 vs 196 s" (C100 vs
+  patrol) is first visit of the ignition cell, capped at 600 s, an observed comparison with a 2/2 cell split. A C10 run detected smoke at 178 s
+  and followed the spreading front without visiting the ignition cell, which is why the endpoint must be named.

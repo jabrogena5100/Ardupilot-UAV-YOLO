@@ -62,11 +62,11 @@ def fig_level3_v2():
     keys = ["baseline", "A", "Am", "B", "Bm"]
     labels = ["Patrol (no detector)", "Model A · V1 rule", "Model A · V2 map", "Model B · V1 rule", "Model B · V2 map"]
     colors = [GREY, BLUE, ORANGE, BLUE, ORANGE]
-    notes = ["" if c[k].startswith("0/") else f"({c[k]} never reached)" for k in keys]
+    notes = ["" if c[k].startswith("0/") else f"({c[k]} not visited by 600 s)" for k in keys]
     fig, ax = plt.subplots(figsize=(11, 4.8))
     bars(ax, labels, [v[k] for k in keys], colors, notes)
     ax.set_xlim(0, 640)
-    ax.set_xlabel("seconds until the drone is first over the fire (mean of 8 scenarios; never = 600 s)")
+    ax.set_xlabel("first visit of the fire's starting square, s (mean of 8 scenarios; capped at 600 s)")
     ax.set_title("One drone: the map rescues Model B; the patrol is still first")
     h = [plt.Rectangle((0, 0), 1, 1, color=x) for x in (GREY, BLUE, ORANGE)]
     ax.legend(h, ["patrol", "V1 rule (every detection pulls)", "V2 probability map"], frameon=False, loc="upper right", fontsize=11)
@@ -116,7 +116,7 @@ def fig_multi():
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(13.5, 5))
     bars(a1, labels, [ign[k] for k in keys], colors)
     a1.set_xlim(0, 400)
-    a1.set_xlabel("seconds until a drone is first over the fire")
+    a1.set_xlabel("first visit of the fire's starting square, s (capped at 600 s)")
     a1.set_title("Sharing did not get there sooner…")
     bars(a2, labels, [cov[k] * 100 for k in keys], colors, unit="%")
     a2.set_yticks([])

@@ -73,16 +73,28 @@ def build_config(model: str, dedup: str, scenario: int) -> dict:
     return cfg
 
 
+CAP_S = 600.0
+
+
 def recorded(arm: str, scenario: int, path: str = RECORDED_CSV) -> dict:
-    """Mean over the recorded flights (3 model seeds; 1 for patrol) of this arm family in this scenario."""
+    """Mean over the recorded flights (3 model seeds; 1 for patrol) of this arm family in this scenario. Times use the experiment's
+    convention: an event not observed by 600 s counts as 600 s (a lower bound), and the number of such flights is returned with it."""
     fam = "patrol2" if arm == "patrol2" else arm[0] + arm[-1]
     rows = [r for r in csv.DictReader(open(path)) if r["family"] == fam and int(r["scenario"]) == scenario] if os.path.exists(path) else []
 
-    def mean(k):
-        v = [float(r[k]) for r in rows if r.get(k) not in (None, "", "nan")]
+    def mean(k, capped=False):
+        v = [CAP_S if (capped and r.get(k) in (None, "", "nan")) else float(r[k]) for r in rows
+             if capped or r.get(k) not in (None, "", "nan")]
         return round(sum(v) / len(v), 3) if v else None
-    return {"family": fam, "n": len(rows), "first_true_det_s": mean("first_true_det_s"), "ign_first_visit_s": mean("ign_first_visit_s"),
-            "visited_frac": mean("visited_frac"), "det_false": mean("det_false"), "source": os.path.relpath(path, ROOT)}
+
+    def censored(k):
+        return sum(1 for r in rows if r.get(k) in (None, "", "nan"))
+    det = fam != "patrol2"
+    return {"family": fam, "n": len(rows), "cap_s": CAP_S,
+            "first_true_det_s": mean("first_true_det_s", capped=True) if det else None,
+            "first_true_det_censored": censored("first_true_det_s") if det else None,
+            "ign_first_visit_s": mean("ign_first_visit_s", capped=True), "ign_first_visit_censored": censored("ign_first_visit_s"),
+            "visited_frac": mean("visited_frac"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
 
 
 def build_meta(cfg: dict, model: str, dedup: str, scenario: int) -> dict:

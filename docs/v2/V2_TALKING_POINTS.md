@@ -27,8 +27,8 @@ and remembers which rooms it already checked.
 
 | | patrol | Model A, V1 rule | Model A, V2 map | Model B, V1 rule | Model B, V2 map |
 |---|---|---|---|---|---|
-| time until the drone is over the fire | **197 s** | 231 s | 219 s | 435 s | 320 s |
-| flights that never reached the fire (10 min) | 0 of 8 | 0 of 24 | 1 of 24 | 10 of 24 | 4 of 24 |
+| first visit to the fire's starting square (capped at 600 s) | **197 s** | 231 s | 219 s | 435 s | 320 s |
+| flights that never visited it by 600 s | 0 of 8 | 0 of 24 | 1 of 24 | 10 of 24 | 4 of 24 |
 | seconds spent chasing false alarms | 0 | 0 | 0 | 53 | 17 |
 
 How to say it: "The map fixed most of what was wrong with the noisy detector. It reached the fire about two minutes sooner, chased
@@ -36,33 +36,34 @@ false alarms about two-thirds less, and missed far fewer fires. It did not make 
 1-mile area, because the patrol passes the fire early anyway. The map-mode drones first *see* real smoke at about 160-180 s; the patrol simply flies
 over it at about 200 s regardless."
 
-Be ready for: "So perception is useless?" Answer: not in a bigger area, or with a fire the patrol reaches late. In our 10×10 grid a
-lawnmower pattern is hard to beat. What the map shows is that a good decision rule turns a liability (V1's Model B) into
-something close to harmless.
+Be ready for: "So perception is useless?" Answer: in our 10×10 grid a lawnmower pattern is hard to beat, and we did not test larger
+areas. The map cut Model B's delay by 115 s, but Model B is still 123 s behind the patrol (slower in all 8 scenarios). What the map shows
+is that a better decision rule makes a noisy detector much less harmful; it does not make it beat the patrol here.
 
 ## 3. Synthetic data as a supplement (data efficiency)
 
 V1 compared all-synthetic against all-real. V2 asked the practical question: if you only have a little real footage, does adding our
 3,479 synthetic images help? We trained YOLO with 10%, 25%, 50% and 100% of the real training clips, each with and without the
-synthetic images. Every run got the same amount of compute, with 3 seeds each. Training ran on RunPod GPUs (`docs/experiments/v2_data_efficiency.md`).
+synthetic images, with approximately matched training (image presentations) and 3 seeds each (one real-only 10% run did not finish, so that
+cell has 2). Training ran on RunPod GPUs (`docs/experiments/v2_data_efficiency.md`).
 
 Accuracy on real smoke (Boreal test, mAP50):
 
 | real footage used | real only | real + synthetic |
 |---|---|---|
 | none | — | 51% (= Model A) |
-| 10% (2 video clips) | 53% | **86%** |
+| 10% (2 video clips) | 52.5% (2 seeds) | **85.5%** |
 | 25% | 87% | **94%** |
 | 50% | 90% | **95%** |
 | 100% | 90% (= Model B) | 89% |
 
-How to say it: "Synthetic data can't replace real data. But with only 2 real clips, adding synthetic images lifts accuracy from 53%
-to 86%, nearly what all 18 real clips give. Once you have plenty of real footage the extra images stop helping. They also cut false
-alarms on empty frames from 43% to 4% in the 10% case."
+How to say it: "Synthetic data can't replace real data. But with only 2 real clips, adding synthetic images lifts accuracy from 52.5%
+to 85.5%, nearly what all 18 real clips give. Once you have plenty of real footage the extra images stop helping. In the 2-clip case they
+also cut the share of empty frames with a false box from 43% to 4%." (Not general: at 25% real, false boxes per frame went *up*, 0.07 → 0.20.)
 
-Fair-play points: the rule for calling a difference was written before training. The reference models reproduce their V1 scores
-exactly. Only 8 test clips exist, so error bars are wide. The 50% models slightly beating the 100% ones shows that which clips you
-have matters as much as how many.
+Fair-play points: the rule for calling a difference was written before training (all 3 seed pairs must agree). For 10% only 2 pairs
+finished, so that row was read on both completed pairs; we say so. The reference models reproduce their V1 scores exactly. Only 8 test
+clips exist, so error bars are wide. The 50% models slightly beat the 100% ones; we don't read anything into that.
 
 **Second opinion on different footage (FireMan, a 2023 burn filmed by another team; exploratory, one burn day):** the big jump
 with 2 real clips does **not** reappear there (real only 70%, with synthetic 67%, and the seeds scatter from 40% to 85%). Adding synthetic
@@ -82,9 +83,9 @@ drones chasing the same square: the closer one goes. 104 flights again, 21 hours
 
 | | 2-drone patrol | Model A, private maps | Model A, shared map | Model B, private maps | Model B, shared map |
 |---|---|---|---|---|---|
-| time until a drone is over the fire | 157 s | 144 s | 149 s | 238 s | 280 s |
-| flights that never reached the fire | 0 of 8 | 0 of 24 | 0 of 24 | 2 of 24 | 1 of 24 |
-| seconds spent watching burning squares (both drones) | 0 | 237 | 491 | 251 | 437 |
+| first visit to the fire's starting square (capped at 600 s) | 157 s | 144 s | 149 s | 238 s | 280 s |
+| flights that never visited it by 600 s | 0 of 8 | 0 of 24 | 0 of 24 | 2 of 24 | 1 of 24 |
+| seconds heading for fire squares (both drones added) | 0 | 237 | 491 | 251 | 437 |
 | share of the area flown over in 10 min | 47% | 41% | 31% | 36% | 30% |
 | squares wrongly marked "probably burning" | – | 0.21 | 0.08 | 1.92 | 1.21 |
 
@@ -94,7 +95,7 @@ watched. But it made the map more accurate: fewer squares were wrongly marked "p
 
 How to say it: "We expected sharing to get a drone to the fire faster, because two cameras supply the evidence twice as fast. It
 didn't. The drone whose half holds the fire sees it first either way. What sharing did was bring the *second* drone over to the fire
-as well. Time spent over burning squares doubled, and the rest of the area got less attention. In exchange, the shared map was more
+as well. Time spent heading for fire squares roughly doubled, and the rest of the area got less attention. In exchange, the shared map was more
 accurate, with fewer false 'probably burning' squares. Whether you want both drones on the fire is a mission choice: it is good for
 tracking a fire, bad for finding a second one."
 
@@ -102,26 +103,29 @@ Why the second drone came: the "closer drone goes" rule was decided per *square*
 for one burning square, drone 2 took the next one.
 
 **Follow-up: "closer drone goes" per fire** (`docs/experiments/level3_multi_fire.md`, written before the runs; 104 more flights, all
-completed). Now a whole fire belongs to one drone, and the other drone keeps searching its own half.
+completed). Now a whole fire belongs to one drone, and the other drone is meant to keep searching its own half.
 
 | shared map | Model A, per square | Model A, per fire | Model B, per square | Model B, per fire | 2-drone patrol |
 |---|---|---|---|---|---|
 | share of the area flown over in 10 min | 29% | 42% | 28% | 34% | 47% |
-| seconds a drone spent over the *other* drone's half | 254 | 19 | 265 | 174 | 0 |
-| time until a drone is over the fire | 144 s | 149 s | 275 s | 276 s | 157 s |
+| seconds a drone was heading for fire squares in the *other* half | 254 | 19 | 265 | 174 | 0 |
+| first visit to the fire's starting square (capped at 600 s) | 144 s | 149 s | 275 s | 276 s | 157 s |
 | squares wrongly marked "probably burning" | 0.04 | 0.29 | 0.88 | 1.62 | – |
 
-How to say it: "Once the rule was per fire, the second drone stayed on its own half, and we got most of the lost area back, with no
-delay in finding the fire. The price is a slightly less accurate map, because only one drone looks at the fire area." Same direction in
-all 4 fire locations for both models; a trend, not a proven effect. With Model B the second drone still crosses over sometimes (174 s);
-we haven't pinned down why. The per-square arms were re-flown in the same queue and landed within about 5 s of the first queue, so this
-comparison is not hit by the run-to-run noise we saw in v2c.
+How to say it: "Once the rule was per fire, the second drone mostly stopped heading into the other half, and coverage went up: about
+12 points for Model A (29% → 42%, against the patrol's 47%) and 6 points for Model B. The time to reach the fire barely changed. The price
+is a slightly less accurate map; our guess is that only one drone now looks at the fire area." Same direction in all 4 fire locations for
+both models; a trend, not a proven effect. With Model B the second drone still crosses over sometimes (174 s); we haven't pinned down why.
+Scenario 2004 helped set one rule value in a test run before the experiment; leaving it out, every direction holds except Model B's
+crossing-over, which drops in 3 of 4 fire locations instead of 4. The per-square comparison flights were re-flown in the same batch, so the
+comparison is like for like; single detector flights still vary a lot between batches (Model B: median 62 s).
 
 Honest details:
 - With Model B, sharing was slower to the fire in all 4 fire locations (by 42 s on average). That is a trend, not a proven effect
   (5 of 8 scenarios agree, 3 point the other way). One plausible reason we measured: a drone now also chases the other drone's false alarms, which lie in
   the far half of the map.
-- We checked that sharing really happened: with sharing, the two drones' maps differ by 0.0005 per square; without it, by 0.02-0.03.
+- We checked that sharing really happened (a check added during the runs): with sharing, the two drones' maps differ by 0.0005-0.0007
+  per square; without it, by 0.02-0.03.
 - Two drones on patrol are even harder to beat than one (157 s vs 197 s). Model A matches the two-drone patrol, and Model B is behind it in
   every scenario.
 - Limitation we measured afterwards: with the detector running, the simulator ran about 2% slower than the fire's clock (patrol runs:
@@ -139,19 +143,20 @@ Question: the detectors trained on real + synthetic images were much better offl
 
 | | patrol | Model B (real only) | real + synthetic | 2 real clips | 2 real clips + synthetic |
 |---|---|---|---|---|---|
-| time until the drone is over the fire | 196 s | 252 s | **182 s** | 244 s | 212 s |
-| false detections per flight | 0 | 28 | **0.25** | 65 | 1 |
+| first visit to the fire's starting square (capped at 600 s) | 196 s | 252 s | **182 s** | 244 s | 212 s |
+| false detection records per flight (extra measure) | 0 | 28 | **0.25** | 65 | 1 |
 | fire square passes 50% on the map | - | 327 s | **165 s** | 418 s | 179 s |
 
 How to say it: "With synthetic images in training, the detector is almost noise-free in our simulator, so the map is clean and the
-drone gets to the fire as fast as the patrol, and it reports it at about 145 s, which the patrol never does. **But** the simulator's
+drone reaches the fire's starting square about as fast as the patrol (182 vs 196 s; ahead in 2 of 4 fire locations), and its first correct
+detection comes at about 145 s, which the patrol never makes. **But** the simulator's
 camera draws its pictures with the same generator that made the synthetic training images, so these models are partly on home ground.
 That was written down before we flew. This shows what the map does with a clean detector, not that mixed training sees real smoke better."
 
 Second honest point (measured here, not planned): we flew Model B again with nothing changed, and its average moved from 320 s to 252 s.
 The patrol repeated to within 4 s. A detector-driven drone is chaotic: one frame later, a different detection, a different path. So
-gaps of about a minute between single queues are within noise. The clean-map results (28 → 0.25 false detections) are far bigger
-than that; the 70 s faster arrival is not. Model B was slower than the patrol in both queues, so that direction held.
+gaps of about a minute between single queues are within noise. The clean-map result (28 → 0.25 false detection records, an extra
+measure we added, not one of the pre-registered outcomes) is far bigger than that; the 70 s faster arrival is not. Model B was slower than the patrol in both queues, so that direction held.
 
 ## 5. The replay page (show, don't tell)
 
@@ -168,13 +173,14 @@ ground station's clock (the simulator ran 1-6% slow under detector load); the re
 
 `python3 demo_live.py` flies one two-drone flight on the laptop (ArduPilot simulator, real detector on the CPU) and shows it at
 `http://localhost:8080/live.html`: drones and their paths, the drones' map as a heatmap with percentages, the real fire as a flickering
-outline (hidden from the drones), each detection as a ring (green = right, red = wrong), and a scoreboard (first smoke detection,
-first drone over the fire, area flown over, right / wrong detections, squares wrongly marked "likely fire").
+outline (hidden from the drones), each detection as a ring (green = right, red = wrong), and a scoreboard (first correct detection,
+first drone over the fire's starting square, area flown over, right / wrong detections, squares wrongly marked "likely fire").
 
 How to say it: "This is not a recording. These are two simulated drones flying now, and the detector is looking at each camera frame
-as we watch. Under each number is the average we recorded for this exact setup and fire location, so you can see the live flight is
-typical." In the test flight (Model A, scenario 2001) the first detection came at 44 s (recorded 43 s) and a drone was over the fire
-at 51 s (recorded 52 s). It is one flight: don't draw conclusions from it. Detector flights vary by about a minute from run to run.
+as we watch. Next to it are recorded benchmarks: the average of the flights we recorded with the same setup and fire location." It is
+one simulated demonstration, not evidence. Test flights: Model A (scenario 2001) first correct detection 44 s (recorded 43 s), over the
+starting square 51 s (recorded 52 s); Model B 33 s (31 s) and 52 s (52 s), with 134 false detections (recorded 90). Detector flights vary
+by a minute or more from run to run.
 
 ## 6. What we will not claim
 
@@ -187,7 +193,9 @@ at 51 s (recorded 52 s). It is one flight: don't draw conclusions from it. Detec
 
 ## 7. Things you can be proud of in V2
 
-- Every experiment's design and reading rule was committed to GitHub **before** it ran.
+- Every experiment's design and reading rule was committed to GitHub **before** it ran; the few changes made later (one rule read on 2
+  seed pairs instead of 3, one setting informed by a test run, extra measures) are written down in each experiment's file.
+- An independent read-only audit (Codex) recomputed the multi-drone tables from the raw logs and they matched; its corrections are applied.
 - Two V1 confounds (fire clock, parallel runs) were found and fixed, and V1's conclusions held after the fix.
 - A failed GPU job was diagnosed, recovered from its stored checkpoints and re-evaluated, with nothing retrained and nothing lost.
 - Total V2 GPU spend was about $37 for 20 trained models.
