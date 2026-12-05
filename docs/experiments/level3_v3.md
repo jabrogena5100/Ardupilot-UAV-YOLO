@@ -151,9 +151,34 @@ map is not drawn into the camera's ground texture (the detectors never saw roads
 test into the flight test); plume lean does not follow the wind; in-domain caveat for A and C (same 2.5D generator); detector-driven
 timing carries about +-70 s run-to-run noise (V2c).
 
-## 10. Frozen values and pilot outcome (appended before the held-out queue)
+## 10. Frozen values and pilot outcome (appended 2026-12-05, before any held-out flight)
 
-(pending)
+**Fire settings (frozen, `eval/level3_v3_fire.json`).** Rule version 1 (section 3) found no admissible candidate; so did a first
+disclosed amendment (early spread at 300 s); the second disclosed amendment drops the early-spread criterion (reasons in
+`eval/level3_v3_fire_calibration.py`). Both amendments were made on the 12 calibration scenarios only. Chosen: p_ignite 0.0015,
+B = 480 (forest burns 240-720 s, grass 120-360 s), mean burned share at 900 s 0.199 (band met 11/12, still burning at T 12/12; 3 of 12
+calibration fires spread slowly in the first 5 minutes, kept). The held-out fires were afterwards drawn offline for the arrival-time
+figures (fire only, no flight): 4020's fire never spreads (only the start square burns, then goes out) and 4002 burns 58 squares.
+Both stay in the set (the list is pinned; replacing scenarios after looking would be selection). 4020 is a "fire that dies out"
+boundary case: M1 can only be defined there if a drone sees the start square in its 4-12 minutes.
+
+**Pilot (calibration scenario 3001, 5 flights, `local_data/level3_v3/pilot/`; not a result).** All 5 completed; every new log and metric
+computed (`eval/level3_v3_analyze.py`). Wall clock per flight 1,021-1,036 s (mean ~1,030 s). The start square (9,6) is on the east edge:
+A0 and C100s0 first saw the fire at 834 s and 810 s, went straight into TRACK (true tracking 19.5 / 56.5 UAV-s, no false alarm); the
+patrol never had it in view.
+
+**Map-rule trigger (section 4): FIRED.** B2s0 spent 940 UAV-s on false-alarm targets (limit 225 s; R10s1, not a trigger arm: 852 s). Both
+UAVs entered TRACK on empty squares, (4,4) and (0,7), and never left: Model B at its calibrated threshold (0.01) fires again and again
+at the same empty squares (412 false detection records, e.g. 32 at (4,4)), so its belief there stays near 1.0 and, by the rule "leave only
+when belief drops", the UAV stays; its scattered false hits also keep adding squares to the "fire". As pre-registered, the map rule for
+**every arm** is switched to `decay_mode: unconfirmed` (squares with >= 3 hits never decay; others keep the 120 s half-life),
+`eval/v3_map_params.json` regenerated. Expected effect, stated before any held-out flight: it removes stray single false hits but
+probably not the lock on squares where B fires repeatedly (those become "confirmed"). The TRACK rule itself is **not** changed: no new
+rule was tuned on the pilot. A lock-on by noisy detectors is therefore a likely v3 result, reported as such (M3).
+One check flight of B2s0 with the fallback rule (`local_data/level3_v3/pilot_fallback/`) was stopped at boot by the host (low memory on
+the 2 GB VM), not by the run; it is not counted and was not repeated.
+
+**Time estimate (measured).** ~1,030 s per flight: batch 1 (80 flights) ~23 h, batch 2 (40 flights) ~11.5 h, total ~34.5 h.
 
 ---
 

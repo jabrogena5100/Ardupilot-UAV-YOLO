@@ -1,6 +1,6 @@
 {
  "description": "eval/v3_map_params.py \u2014 Level 3 v3 map parameters (docs/experiments/level3_v3.md section 4).",
- "decay_mode": "none",
+ "decay_mode": "unconfirmed",
  "arms": {
   "A0": {
    "prior": 0.01,
@@ -21,7 +21,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -44,7 +44,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -67,7 +67,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -90,7 +90,7 @@
     "fp": 61,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -113,7 +113,7 @@
     "fp": 63,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -136,7 +136,7 @@
     "fp": 38,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2_map_params.json"
   },
@@ -159,7 +159,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -182,7 +182,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -205,7 +205,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -228,7 +228,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -251,7 +251,7 @@
     "fp": 1,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -274,7 +274,7 @@
     "fp": 0,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -297,7 +297,7 @@
     "fp": 201,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   },
@@ -320,7 +320,7 @@
     "fp": 474,
     "frames": 640
    },
-   "decay_mode": "none",
+   "decay_mode": "unconfirmed",
    "confirm_hits": 3,
    "source_file": "eval/v2c_map_params.json"
   }
