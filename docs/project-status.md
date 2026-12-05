@@ -687,3 +687,17 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
   vs recorded 90) and patrol (49 s vs 49 s, 47% vs 47%), both clean shutdowns, `local_data/demo_live/`.
 * Deck (claude.ai artifact) updated: per-fire and live slides added, corrections applied to 7 slides, two figures replaced.
 
+
+## 2026-12-05 Level 3 v3 pre-registered, built, piloted (CPU only, no spend); held-out queue planned, not started
+
+* Owner request after the professor meeting: TRACK (stay on the fire), no time-based forgetting in the map, richer fire (wind,
+  fuel map, embers, varied burn, 8-neighbour), random start squares, new metrics, visuals, C10 vs R10 in flight. Pre-registration
+  `docs/experiments/level3_v3.md` (written before the sweep/pilot), plain-words explainer `docs/v3/V3_PLAIN_WORDS.md`.
+* Code: FireSim options (off by default; V2 calibration sweep reproduces identically), `eval/level3_v3_scenarios.py` (pinned),
+  `eval/level3_v3_fire_calibration.py` (rule v3 after two disclosed amendments; p 0.0015, B 480, T 900 s), map `decay_mode`, planner
+  TRACK + agent stand-off/facing, fog pose + burn-time logs, `eval/level3_v3.py` (two batches, 120 flights), `eval/level3_v3_analyze.py`,
+  `eval/level3_v3_figures.py` (arrival maps), live view fuel/wind/burn scar/TRACK, `demo_live.py --v3`. Tests: `tests/test_v3.py` (20).
+* Pilot (calibration 3001, 5 flights): ok, ~1,030 s per flight. Pre-registered false-alarm trigger fired (B2s0 locked in TRACK on empty
+  squares, 940 UAV-s) -> map rule `unconfirmed` for every arm. Fallback check flight stopped by the host's low-memory guard (not counted).
+* Held-out queue planned in `local_data/level3_v3/final/` (batch 1 = 80 flights ~23 h, batch 2 = 40 flights ~11.5 h); **not started**:
+  the Claude Code session stops background jobs when the 2 GB VM runs low on memory, so the owner starts it (see the push report).
