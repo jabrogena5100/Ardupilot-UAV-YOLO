@@ -75,6 +75,7 @@ def make_pose(
     cell: Optional[Sequence[int]] = None,
     claim: Optional[Sequence[int]] = None,
     inv: Optional[Sequence[int]] = None,
+    pm: Optional[str] = None,
     t: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Agent telemetry.
@@ -96,6 +97,8 @@ def make_pose(
     })
     if inv:                                   # V2 multi-UAV: the cell this UAV is currently diverting to (investigation claim)
         m["inv"] = list(inv)
+    if pm:                                    # v3: planner mode, "P" patrol, "I" investigate (diverting), "T" track
+        m["pm"] = str(pm)
     return m
 
 

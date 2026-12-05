@@ -188,7 +188,12 @@ class Agent:
             pmap = from_params(self.N, plcfg)
             self.planner.enable_map(pmap, p_go=float(plcfg.get("p_go", 0.5)), p_keep=float(plcfg.get("p_keep", 0.25)))
             print(f"[agent] planner: MAP mode s={pmap.s:.4f} f={pmap.f:.5f} prior={pmap.prior} half_life={pmap.half_life_s}s "
-                  f"p_go={self.planner.p_go} -> {pmap.hits_to_go(self.planner.p_go)} hit(s) from prior to investigate", flush=True)
+                  f"decay={pmap.decay_mode} p_go={self.planner.p_go} -> {pmap.hits_to_go(self.planner.p_go)} hit(s) from prior to investigate",
+                  flush=True)
+            if plcfg.get("track"):
+                self.planner.enable_track(link=int(plcfg.get("track_link", 2)), dwell_s=float(plcfg.get("track_dwell_s", 16.0)))
+                print(f"[agent] planner: TRACK on (standoff {plcfg.get('track_standoff_m', 70.0)} m, dwell {self.planner.track_dwell_s} s, "
+                      f"link {self.planner.track_link})", flush=True)
         elif plcfg.get("mode") not in (None, "reactive"):
             raise SystemExit(f"perception.planner.mode must be 'reactive' or 'map', got {plcfg.get('mode')!r}")
         # V2 multi-UAV evidence sharing (map mode only):
@@ -213,6 +218,13 @@ class Agent:
         self.peer_inv: Dict[int, Tuple[Tuple[int, int], float, float, float]] = {}   # sys -> (cell, lat, lon, t)
         self._inv_target: Optional[Tuple[int, int]] = None
         self._n_peer_obs = 0
+        # v3 TRACK geometry: the camera looks forward-down (sees ~11-168 m ahead at 120 m / 60 deg), so the UAV holds a stand-off point
+        # this far short of the square's centre and turns to face it (docs/experiments/level3_v3.md section 5)
+        self.track_standoff_m = float(plcfg.get("track_standoff_m", 70.0))
+        self.track_arrive_m = float(plcfg.get("track_arrive_m", 8.0))
+        self._track_goal: Optional[Tuple[Tuple[int, int], float, float]] = None     # (cell, goal_n, goal_e)
+        self._yaw_override: Optional[float] = None
+        self._pmode = "P"
         # Camera look direction = vehicle heading. Off by default (the vehicle then holds its takeoff yaw); the paired
         # Level 3 configs turn it on for EVERY arm, baseline included, so flight behaviour is identical across arms.
         self.yaw_to_track = bool((pcfg.get("camera") or {}).get("yaw_to_track", False))
@@ -272,7 +284,8 @@ class Agent:
         try:
             self.perception.close()
             if self.planner.mode == "map":
-                print(f"[agent] map: share={self.share} peer OBS frames fused={self._n_peer_obs} dedup={self.dedup_investigate}", flush=True)
+                print(f"[agent] map: share={self.share} peer OBS frames fused={self._n_peer_obs} dedup={self.dedup_investigate}"
+                      f" track_starts={self.planner.n_track_starts}", flush=True)
         except Exception:
             pass
         try:
@@ -304,7 +317,7 @@ class Agent:
             battery_pct=st.get("battery_remaining_pct"),
             mode=st.get("mode"),
             mission=self.mission, strat=self.strategy_tag, exp=self.experiment_tag,
-            cell=cell, claim=claim, inv=self._inv_target,
+            cell=cell, claim=claim, inv=self._inv_target, pm=self._pmode,
         )
 
     def _emit_visit_now(self, now: float, override_cell: Optional[Tuple[int, int]] = None) -> None:
@@ -669,6 +682,8 @@ class Agent:
         now = time.time()
 
         self._inv_target = None          # set again below only while diverting (POSE 'inv' claim)
+        self._yaw_override = None
+        self._pmode = "P"
         # --- 1. progress on the cell we are in ---
         if lat is not None and lon is not None:
             before = self.grid.done[self.cur_cell[0]][self.cur_cell[1]] if self.cur_cell else False
@@ -712,6 +727,12 @@ class Agent:
                     self.grid.target = None
                     self.grid.clear_run()
 
+        # --- 4b. v3 TRACK: stay on the fire ---
+        if lat is not None and lon is not None and self.planner.tracking:
+            r = self._step_track(lat, lon, mine, now)
+            if r is not None:
+                return r
+
         # --- 5. investigate fire evidence before continuing coverage ---
         if lat is not None and lon is not None:
             ci, cj = self.grid.pos_to_cell(lat, lon)
@@ -721,11 +742,17 @@ class Agent:
             hot = self.planner.choose((ci, cj), avoid=avoid_inv)
             self._inv_target = hot
             if hot is not None:
+                self._pmode = "I"
                 goal_n, goal_e = self.grid.cell_center_ne(*hot)
                 me_n, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)
                 vn, ve, d = self._velocity_to(goal_n, goal_e, me_n, me_e)
                 if d < self.planner.arrive_radius_m:
-                    self.planner.clear(hot, now)
+                    if self.planner.track_enabled and self.planner.map.prob(hot, now) >= self.planner.p_go:
+                        self.planner.start_track(hot, now)
+                        self._track_goal = None
+                        self._vp(f"TRACK: start on ({hot[0]},{hot[1]}) p={self.planner.map.prob(hot, now):.2f}")
+                    else:
+                        self.planner.clear(hot, now)
                 return vn, ve, self._alt_hold_vz(mine), f"INVESTIGATE→{hot[0]},{hot[1]}"
 
         # --- 6. pick a coverage target ---
@@ -774,6 +801,35 @@ class Agent:
 
         vn, ve, _ = self._velocity_to(goal_n, goal_e, me_n, me_e)
         return vn, ve, self._alt_hold_vz(mine), label
+
+    def _step_track(self, lat: float, lon: float, mine: Dict[str, Any], now: float):
+        """v3 TRACK step: fly to the stand-off point of the current front cell, facing it. Returns the step tuple, or None when tracking
+        has ended (the caller then carries on with investigate / coverage)."""
+        me_n, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+        at_wp = False
+        if self._track_goal is not None and self._track_goal[0] == self.planner.track_wp:
+            at_wp = math.hypot(self._track_goal[1] - me_n, self._track_goal[2] - me_e) < self.track_arrive_m
+        wp = self.planner.track_update(self.grid.pos_to_cell(lat, lon), now, at_wp)
+        if wp is None:
+            self._track_goal = None
+            self._vp("TRACK: end (no square of the fire at p >= p_keep)")
+            return None
+        cn, ce = self.grid.cell_center_ne(*wp)
+        if self._track_goal is None or self._track_goal[0] != wp:
+            dn, de = me_n - cn, me_e - ce
+            dist = math.hypot(dn, de)
+            if dist < 10.0:                                  # above the square: stand off behind the current heading
+                h = math.radians(float(mine.get("hdg") or 0.0))
+                dn, de, dist = -math.cos(h), -math.sin(h), 1.0
+            self._track_goal = (wp, cn + self.track_standoff_m * dn / dist, ce + self.track_standoff_m * de / dist)
+        vn, ve, _d = self._velocity_to(self._track_goal[1], self._track_goal[2], me_n, me_e)
+        if math.hypot(cn - me_n, ce - me_e) > 15.0:
+            self._yaw_override = math.atan2(ce - me_e, cn - me_n)   # face the square (compass bearing, rad)
+        else:
+            self._yaw_override = self._yaw_cmd
+        self._inv_target = wp
+        self._pmode = "T"
+        return vn, ve, self._alt_hold_vz(mine), f"TRACK→{wp[0]},{wp[1]}"
 
     def _maybe_nudge_last_cell(self, now: float) -> None:
         """Endgame: with one cell left, every drone avoids it as someone else's
@@ -853,7 +909,8 @@ class Agent:
                 if not self._rtl_requested:
                     try:
                         if self.yaw_to_track:
-                            self._yaw_cmd = track_yaw(vx, vy, self._yaw_cmd)       # NED: vx north, vy east -> compass bearing, rad
+                            self._yaw_cmd = (self._yaw_override if self._yaw_override is not None
+                                             else track_yaw(vx, vy, self._yaw_cmd))   # NED: vx north, vy east -> compass bearing, rad
                             self.v.send_ned_velocity(vx, vy, vz, body_frame=False, yaw=self._yaw_cmd)
                         else:
                             self.v.send_ned_velocity(vx, vy, vz, body_frame=False)

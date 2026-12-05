@@ -136,6 +136,7 @@ class Fog:
         self.first_detection_t: Optional[float] = None   # first correct detection
         self.first_ignition_t: Optional[float] = None    # first cell to start burning
         self.fire_first_t: Dict[Tuple[int, int], float] = {}   # absolute time each cell first burned (for monitoring metrics)
+        self.fire_burnt_t: Dict[Tuple[int, int], float] = {}   # v3: absolute time each cell burned out
 
         # latest probability map per agent (dashboard + belief-vs-truth metric)
         self.belief_by_sys: Dict[int, List[List[float]]] = {}
@@ -251,6 +252,8 @@ class Fog:
                 self.fire_state[i][j] = snap[i][j]
                 if snap[i][j] == BURNING and (i, j) not in self.fire_first_t:
                     self.fire_first_t[(i, j)] = stamp
+                if snap[i][j] == BURNT and (i, j) not in self.fire_burnt_t:
+                    self.fire_burnt_t[(i, j)] = stamp
                 self.fire_heat[i][j] = clamp(sim.cells[i][j].heat, 0.0, 1.0)
                 if self.first_ignition_t is None and snap[i][j] == BURNING:
                     self.first_ignition_t = sim.time_s

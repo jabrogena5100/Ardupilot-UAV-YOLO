@@ -66,6 +66,9 @@ class RunLogger:
         self.det_rows: List[Sequence[Any]] = [DETECTION_HEADER]
         # V2: every BELIEF message, sparse (cells with p >= 0.02); written only if any arrived, so V1 runs keep their file set
         self.belief_rows: List[Sequence[Any]] = [("t", "sys", "i", "j", "p", "tag")]
+        # v3 (fog_tracker.log_pose): every UAV's pose, planner mode and target at the fog tick rate, and per-cell burn times + fire world
+        self.log_pose = False
+        self.pose_rows: List[Sequence[Any]] = [("t", "sys", "lat", "lon", "alt", "hdg", "pm", "inv_i", "inv_j", "age_s")]
 
         # config context, filled by attach_config()
         self.mission = ""
@@ -194,6 +197,14 @@ class RunLogger:
                 if pf >= floor:
                     self.belief_rows.append((f"{t:.2f}", sysid, i, j, f"{pf:.4f}", self.tag))
 
+    def add_pose(self, t: float, sysid: Any, info: Dict[str, Any], age_s: float) -> None:
+        inv = info.get("inv") or []
+        hdg = info.get("hdg")
+        self.pose_rows.append((f"{t:.2f}", sysid, info.get("lat"), info.get("lon"),
+                               "" if info.get("alt") is None else f"{float(info['alt']):.1f}",
+                               "" if hdg is None else f"{float(hdg):.1f}", info.get("pm") or "",
+                               inv[0] if len(inv) == 2 else "", inv[1] if len(inv) == 2 else "", f"{age_s:.2f}"))
+
     # ---------------- teardown ----------------
 
     def finish(self, fog: Any, reason: str, t_end: float, t0: float,
@@ -221,6 +232,21 @@ class RunLogger:
             fv = "" if c.visited_first_t == float("inf") else round(c.visited_first_t - t0, 2)
             fc.append((i, j, fog.fire_state[i][j], round(ti - t0, 2), fv, int(c.visited)))
         self._write_csv(self._p(f"fire_cells_{self.tag}.csv"), fc)
+        if self.log_pose:
+            self._write_csv(self._p(f"pose_{self.tag}.csv"), self.pose_rows)
+            fb = [("i", "j", "ignite_t", "burnt_t", "fire_state_end", "fuel")]
+            sim = getattr(fog, "fire_sim", None)
+            for (i, j), ti in sorted(getattr(fog, "fire_first_t", {}).items()):
+                tb = getattr(fog, "fire_burnt_t", {}).get((i, j))
+                fb.append((i, j, round(ti - t0, 2), "" if tb is None else round(tb - t0, 2), fog.fire_state[i][j],
+                           "" if sim is None else sim.fuel_at(i, j)))
+            self._write_csv(self._p(f"fire_burn_{self.tag}.csv"), fb)
+            if sim is not None:
+                from wildfire_sim import encode_fuel
+                self._dump_json(self._p(f"fire_world_{self.tag}.json"), {
+                    "wind_dir_deg": sim.wind_direction_deg, "wind_strength": sim.wind_strength, "wind_model": sim.wind_model,
+                    "fuel": None if sim.fuel is None else encode_fuel(sim.fuel), "fire_steps": int(round(sim.time_s / sim.dt_seconds)),
+                    "embers": [list(e) for e in sim.embers]}, "fire_world")
 
         scores = fog.detection_scores()
         try:

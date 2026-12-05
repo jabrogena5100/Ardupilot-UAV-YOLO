@@ -27,6 +27,11 @@ Two deliberate departures from the textbook filter, both because frames are not 
   * clamping: L is kept in [l_min, l_max], so neither a long run of hits nor of misses makes a cell impossible to revise.
 At most one update per cell per frame (several boxes on one cell in one frame are one hit).
 
+Level 3 v3 (docs/experiments/level3_v3.md section 4): `decay_mode` chooses the forgetting.
+  "all"          (default, V2) every cell decays toward the prior with half-life `half_life_s`
+  "none"         no forgetting with time: belief moves only when a frame looks at the cell (a fire does not go out because the UAV left)
+  "unconfirmed"  cells with >= `confirm_hits` hits never decay; the others decay as in "all" (pre-registered fallback)
+
 This module knows nothing about flight. planning/priority.py reads `prob()` and decides where to go.
 """
 
@@ -52,7 +57,8 @@ def sigmoid(x: float) -> float:
 
 class ProbabilityMap:
     def __init__(self, n_cells: int, sensitivity: float, false_rate: float, prior: float = 0.01,
-                 half_life_s: float = 120.0, l_min: float = -6.0, l_max: float = 6.0):
+                 half_life_s: float = 120.0, l_min: float = -6.0, l_max: float = 6.0, decay_mode: str = "all",
+                 confirm_hits: int = 3):
         if not (0.0 < false_rate < sensitivity < 1.0):
             raise ValueError(f"need 0 < false_rate < sensitivity < 1, got f={false_rate} s={sensitivity}")
         self.N = int(n_cells)
@@ -60,6 +66,11 @@ class ProbabilityMap:
         self.prior = float(prior)
         self.l0 = logit(prior)
         self.half_life_s = float(half_life_s)
+        if decay_mode not in ("all", "none", "unconfirmed"):
+            raise ValueError(f"decay_mode must be all|none|unconfirmed, got {decay_mode!r}")
+        self.decay_mode = decay_mode
+        self.confirm_hits = int(confirm_hits)
+        self.hits: Dict[Cell, int] = {}
         self.l_min, self.l_max = float(l_min), float(l_max)
         self.l_hit = math.log(self.s / self.f)
         self.l_miss = math.log((1.0 - self.s) / (1.0 - self.f))
@@ -73,7 +84,9 @@ class ProbabilityMap:
         L = self.L.get(c)
         if L is None:
             return self.l0
-        if self.half_life_s <= 0.0:
+        if self.half_life_s <= 0.0 or self.decay_mode == "none":
+            return L
+        if self.decay_mode == "unconfirmed" and self.hits.get(c, 0) >= self.confirm_hits:
             return L
         dt = max(0.0, now - self.t_last.get(c, now))
         return self.l0 + (L - self.l0) * 0.5 ** (dt / self.half_life_s)
@@ -90,6 +103,7 @@ class ProbabilityMap:
         look_set = set() if looked is None else {(int(i), int(j)) for i, j in looked if 0 <= int(i) < self.N and 0 <= int(j) < self.N}
         for c in hit_set:
             self._set(c, self._decayed(c, now) + self.l_hit, now)
+            self.hits[c] = self.hits.get(c, 0) + 1
         for c in look_set - hit_set:
             self._set(c, self._decayed(c, now) + self.l_miss, now)
         self.n_frames += 1
@@ -97,6 +111,7 @@ class ProbabilityMap:
     def reset(self, c: Cell, now: float) -> None:
         self.L.pop(c, None)
         self.t_last.pop(c, None)
+        self.hits.pop(c, None)
 
     # ---------------- queries ----------------
 
@@ -122,4 +137,5 @@ class ProbabilityMap:
 def from_params(n_cells: int, params: Dict[str, float]) -> ProbabilityMap:
     return ProbabilityMap(n_cells, sensitivity=float(params["sensitivity"]), false_rate=float(params["false_rate"]),
                           prior=float(params.get("prior", 0.01)), half_life_s=float(params.get("half_life_s", 120.0)),
-                          l_min=float(params.get("l_min", -6.0)), l_max=float(params.get("l_max", 6.0)))
+                          l_min=float(params.get("l_min", -6.0)), l_max=float(params.get("l_max", 6.0)),
+                          decay_mode=str(params.get("decay_mode", "all")), confirm_hits=int(params.get("confirm_hits", 3)))

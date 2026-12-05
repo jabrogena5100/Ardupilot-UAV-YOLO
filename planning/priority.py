@@ -42,10 +42,19 @@ a target only when its posterior reaches `p_go`, and a committed target is dropp
 when it falls below `p_keep`. Arrival, cooldown and the score-then-distance ranking
 are unchanged. With no map attached every method behaves exactly as in V1, so the
 frozen V1 configs reproduce.
+
+Level 3 v3: TRACK (docs/experiments/level3_v3.md section 5)
+-----------------------------------------------------------
+`enable_track()` (map mode only). A UAV that arrives at its target while p >= p_go starts tracking that fire instead of clearing it.
+The fire = cells at p >= p_keep linked within `track_link` (Chebyshev), carried forward from the previous step's group. The waypoint is
+a FRONT cell (a fire cell with an in-grid 8-neighbour at p < p_keep; all fire cells if none), least recently looked at first, ties to the
+nearest; the UAV dwells `track_dwell_s` there (the caller decides when it has arrived, at its stand-off point), then moves on. Tracking
+ends when no cell of the fire is at p >= p_keep. Without enable_track() nothing here changes (V2 configs reproduce).
 """
 
 from __future__ import annotations
 
+import math
 from typing import Dict, Iterable, List, Optional, Set, Tuple
 
 Cell = Tuple[int, int]
@@ -95,6 +104,15 @@ class PriorityPlanner:
         self.p_go = 0.5
         self.p_keep = 0.25
         self._now = 0.0
+        # v3 TRACK (off unless enable_track)
+        self.track_enabled = False
+        self.track_link = 2
+        self.track_dwell_s = 16.0
+        self.track_fire: Optional[Set[Cell]] = None
+        self.track_wp: Optional[Cell] = None
+        self.track_wp_since: Optional[float] = None
+        self.track_last_look: Dict[Cell, float] = {}
+        self.n_track_starts = 0
 
     # ---------------- V2 map mode ----------------
 
@@ -102,6 +120,87 @@ class PriorityPlanner:
         if not (0.0 < p_keep <= p_go < 1.0):
             raise ValueError(f"need 0 < p_keep <= p_go < 1, got {p_keep}, {p_go}")
         self.map, self.p_go, self.p_keep = pmap, float(p_go), float(p_keep)
+
+    # ---------------- v3 TRACK ----------------
+
+    def enable_track(self, link: int = 2, dwell_s: float = 16.0) -> None:
+        if self.map is None:
+            raise ValueError("TRACK needs map mode")
+        self.track_enabled, self.track_link, self.track_dwell_s = True, int(link), float(dwell_s)
+
+    @property
+    def tracking(self) -> bool:
+        return self.track_fire is not None
+
+    def _hot(self, now: float) -> Set[Cell]:
+        return {c for c, _p in self.map.cells_above(self.p_keep, now)}
+
+    def _grow(self, seeds: Iterable[Cell], hot: Set[Cell]) -> Set[Cell]:
+        k = self.track_link
+        group = set(c for c in seeds if c in hot)
+        stack = list(group)
+        while stack:
+            i, j = stack.pop()
+            for c in hot:
+                if c not in group and max(abs(c[0] - i), abs(c[1] - j)) <= k:
+                    group.add(c)
+                    stack.append(c)
+        return group
+
+    def start_track(self, cell: Cell, now: float) -> None:
+        self._now = max(self._now, float(now))
+        hot = self._hot(self._now) | {cell}
+        self.track_fire = self._grow([cell], hot)
+        self.track_wp, self.track_wp_since = cell, None
+        self.target = None
+        self.n_track_starts += 1
+
+    def stop_track(self) -> None:
+        self.track_fire, self.track_wp, self.track_wp_since = None, None, None
+
+    def track_front(self, now: float) -> List[Cell]:
+        """Front cells of the tracked fire (see module doc). Updates the carried-forward group."""
+        if self.track_fire is None:
+            return []
+        hot = self._hot(now)
+        k = self.track_link
+        seeds = [c for c in hot if any(max(abs(c[0] - f[0]), abs(c[1] - f[1])) <= k for f in self.track_fire)]
+        group = self._grow(seeds, hot)
+        self.track_fire = group if group else None
+        if not group:
+            return []
+        n = self.map.N
+        front = [c for c in group
+                 if any(0 <= c[0] + di < n and 0 <= c[1] + dj < n and (c[0] + di, c[1] + dj) not in hot
+                        for di in (-1, 0, 1) for dj in (-1, 0, 1) if (di, dj) != (0, 0))]
+        return sorted(front or group)
+
+    def track_update(self, cur_cell: Optional[Cell], now: float, at_waypoint: bool) -> Optional[Cell]:
+        """One TRACK step. `at_waypoint`: the UAV is at its stand-off point for the current waypoint. Returns the waypoint cell, or
+        None when tracking has ended (no cell of the fire at p >= p_keep)."""
+        self._now = max(self._now, float(now))
+        front = self.track_front(self._now)
+        if self.track_fire is None:
+            self.stop_track()
+            return None
+        wp = self.track_wp
+        need_new = wp is None or wp not in self.track_fire
+        if not need_new and at_waypoint:
+            if self.track_wp_since is None:
+                self.track_wp_since = self._now
+            elif self._now - self.track_wp_since >= self.track_dwell_s:
+                self.track_last_look[wp] = self._now
+                need_new = True
+        if need_new:
+            def rank(c: Cell) -> Tuple[float, int]:
+                dist = 0 if cur_cell is None else max(abs(c[0] - cur_cell[0]), abs(c[1] - cur_cell[1]))
+                return (self.track_last_look.get(c, -math.inf), dist)
+            new = min(front, key=rank)
+            if new != wp:
+                self.track_wp, self.track_wp_since = new, None
+            else:
+                self.track_wp_since = None if not at_waypoint else self._now
+        return self.track_wp
 
     @property
     def mode(self) -> str:

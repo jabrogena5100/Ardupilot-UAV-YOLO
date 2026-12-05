@@ -205,6 +205,7 @@ def main() -> None:
         "detection_truth_radius": fog.detection_truth_radius,
     })
     logger.write_manifest(cfg)
+    logger.log_pose = bool(((cfg.get("fog_tracker") or {}) if isinstance(cfg, dict) else {}).get("log_pose", False))
 
     bus = GossipBus(args.gossip_group, args.gossip_port, name="fog")
     camera_service = start_camera_service(cfg, fog)
@@ -227,6 +228,12 @@ def main() -> None:
         "oracle": oracle,
         "fire_enabled": fire_sim is not None,
     }
+    if fire_sim is not None and (fire_sim.wind_strength > 0.0 or fire_sim.fuel is not None):   # v3: static, for the dashboards
+        from wildfire_sim import encode_fuel
+        viz_meta["wind_dir_deg"] = fire_sim.wind_direction_deg
+        viz_meta["wind_strength"] = fire_sim.wind_strength
+        if fire_sim.fuel is not None:
+            viz_meta["fuel"] = encode_fuel(fire_sim.fuel)
 
     # ---- run-start gate: the clock, the fire and the scoring start together, once the agents are airborne ----
     gate = (fire_cfg.get("start_gate") or {}) if fire_sim is not None else {}
@@ -289,6 +296,7 @@ def main() -> None:
                         "alt": m.get("alt"), "hdg": m.get("hdg"), "batt": m.get("batt"),
                         "mode": m.get("mode"), "mission": m.get("mission"),
                         "claim": m.get("claim"), "name": m.get("name"),
+                        "pm": m.get("pm"), "inv": m.get("inv") or [],
                     },
                 )
 
@@ -356,6 +364,10 @@ def main() -> None:
             burn, burnt, bfrac, btfrac, prox = fog.fire_snapshot(now)
             logger.add_coverage(now, vfrac, tfrac)
             logger.add_fire(now, burn, burnt, bfrac, btfrac, prox)
+            if logger.log_pose:
+                tw = time.time()
+                for sid, info in sorted(fog.agent_info.items()):
+                    logger.add_pose(now, sid, info, tw - float(info.get("last_t", tw) or tw))
 
             if not args.no_broadcast_state:
                 bus.send(schema.make_fog_state(payload=fog.compact_state(now, viz_meta)))
