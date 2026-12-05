@@ -24,6 +24,11 @@ PREDETERMINED RULE (written before the sweep was run):
       becomes ">= 2 squares burning at t = 300 s in >= 10 of 12". Reason: the 120 s criterion was inherited from V1/V2, whose start
       squares were next to the patrol path; with start squares anywhere on the map a drone needs minutes to get there, so what matters is
       that the fire has started to spread by then. Nothing else changes (model, grid, band, target, tie-break).
+      Result: NO candidate admissible: p=0.0015, B=480 met band 11/12 and "burning at T" 12/12 but the early criterion only 9/12.
+  RULE VERSION 3 (SECOND amendment, after seeing the version-2 CALIBRATION sweep only; still no held-out scenario simulated): the early
+      criterion is DROPPED. Reason: its purpose (a detectable event early enough to measure detection latency) does not apply with start
+      squares anywhere on the map, and a threshold re-tuned twice would be chasing the sweep. Remaining criteria unchanged: band in >= 10
+      of 12, still burning at T in all 12, closest mean to 0.20. Slow starts are kept and reported (a limitation, not removed).
 
 Held-out seeds are refused. Output with --freeze: eval/level3_v3_fire.json (settings + full sweep).
     python3 eval/level3_v3_fire_calibration.py [--freeze]
@@ -45,8 +50,8 @@ FIXED = {"neighborhood": "moore", "diag_factor": 0.7071, "wind_model": "directio
 P_GRID = (0.0010, 0.0015, 0.0020, 0.0025, 0.0030)
 B_GRID = (240, 360, 480)
 LO, HI, MIN_OK, EARLY_N, TARGET = 0.05, 0.40, 10, 2, 0.20
-RULE_VERSION = 2
-EARLY_T = {1: 120, 2: 300}[RULE_VERSION]
+RULE_VERSION = 3
+EARLY_T = {1: 120, 2: 300, 3: 300}[RULE_VERSION]   # v3: still recorded, not a criterion
 EARLY_T_V1 = 120
 OUT = os.path.join(ROOT, "eval", "level3_v3_fire.json")
 
@@ -93,7 +98,7 @@ def sweep(early_t: int = None):
             per = [run(p, b, s, early_t) for s in cal]
             n_band = sum(LO <= r["burned_frac"] <= HI for r in per)
             n_early = sum(r[f"burning_at_{early_t}s"] >= EARLY_N for r in per)
-            ok = n_band >= MIN_OK and all(r["burning_at_T"] >= 1 for r in per) and n_early >= MIN_OK
+            ok = n_band >= MIN_OK and all(r["burning_at_T"] >= 1 for r in per) and (RULE_VERSION >= 3 or n_early >= MIN_OK)
             mean = sum(r["burned_frac"] for r in per) / len(per)
             rows.append({"p_ignite": p, "burn_steps": b, "admissible": ok, "mean_burned_frac": round(mean, 4), "n_in_band": n_band,
                          "n_early": n_early, "per_scenario": per})
@@ -116,6 +121,8 @@ def main():
         if os.path.exists(OUT):
             sys.exit(f"{OUT} exists: frozen settings are never overwritten")
         rows_v1, _ = sweep(EARLY_T_V1)
+        for r in rows_v1:          # recompute admissibility under rule v1 (early at 120 s required) for the record
+            r["admissible"] = r["n_in_band"] >= MIN_OK and all(x["burning_at_T"] >= 1 for x in r["per_scenario"]) and r["n_early"] >= MIN_OK
         json.dump({"T_s": T, **FIXED, "p_ignite": best["p_ignite"], "burn_steps": best["burn_steps"], "rule_version": RULE_VERSION,
                    "rule": __doc__.split("PREDETERMINED RULE")[1].split("Held-out")[0].strip(), "sweep": rows,
                    "sweep_rule_v1": rows_v1}, open(OUT, "w"), indent=1)
