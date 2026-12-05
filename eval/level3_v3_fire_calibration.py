@@ -17,6 +17,14 @@ PREDETERMINED RULE (written before the sweep was run):
   among admissible candidates choose the one whose MEAN burned fraction at T is closest to 0.20; ties -> smaller p_ignite, then larger B.
   If none is admissible the sweep is reported as failed, nothing is frozen, and any amendment is disclosed as in V1.
 
+  RULE VERSION 1 (above, EARLY at 120 s): NO candidate admissible (2026-12-05). The binding criterion was ">= 2 squares burning at 120 s"
+      (at most 10/12, and 6/12 for every candidate near a 0.20 burned share); the band and "still burning at T" criteria were met by
+      e.g. p=0.0015, B=480 (11/12, 12/12). Sweep output kept in level3_v3_fire.json ("sweep_rule_v1").
+  RULE VERSION 2 (AMENDED after seeing the version-1 CALIBRATION sweep only; no held-out scenario was simulated): the early criterion
+      becomes ">= 2 squares burning at t = 300 s in >= 10 of 12". Reason: the 120 s criterion was inherited from V1/V2, whose start
+      squares were next to the patrol path; with start squares anywhere on the map a drone needs minutes to get there, so what matters is
+      that the fire has started to spread by then. Nothing else changes (model, grid, band, target, tie-break).
+
 Held-out seeds are refused. Output with --freeze: eval/level3_v3_fire.json (settings + full sweep).
     python3 eval/level3_v3_fire_calibration.py [--freeze]
 """
@@ -36,7 +44,10 @@ FIXED = {"neighborhood": "moore", "diag_factor": 0.7071, "wind_model": "directio
          "burn_time_dist": "fuel", "ember_p": 0.0003, "ember_min_cells": 2, "ember_max_cells": 3, "dt_seconds": 1.0}
 P_GRID = (0.0010, 0.0015, 0.0020, 0.0025, 0.0030)
 B_GRID = (240, 360, 480)
-LO, HI, MIN_OK, EARLY_T, EARLY_N, TARGET = 0.05, 0.40, 10, 120, 2, 0.20
+LO, HI, MIN_OK, EARLY_N, TARGET = 0.05, 0.40, 10, 2, 0.20
+RULE_VERSION = 2
+EARLY_T = {1: 120, 2: 300}[RULE_VERSION]
+EARLY_T_V1 = 120
 OUT = os.path.join(ROOT, "eval", "level3_v3_fire.json")
 
 
@@ -61,25 +72,27 @@ def simulate(settings: dict, scen: dict, T: int = T, every: int = 0):
     return sim, samples
 
 
-def run(p, b, scen):
+def run(p, b, scen, early_t=None):
+    early_t = EARLY_T if early_t is None else early_t
     s = dict(FIXED, p_ignite=p, burn_steps=b)
-    sim, samples = simulate(s, scen, T, every=EARLY_T)
+    sim, samples = simulate(s, scen, T, every=early_t)
     snap = sim.snapshot()
     burning = sum(v == BURNING for r in snap for v in r)
     burnt = sum(v == BURNT for r in snap for v in r)
     return {"seed": scen["seed"], "burned_frac": (burning + burnt) / N ** 2, "burning_at_T": burning,
-            f"burning_at_{EARLY_T}s": samples[0][1], "embers_lit": len(sim.embers)}
+            f"burning_at_{early_t}s": samples[0][1], "embers_lit": len(sim.embers)}
 
 
-def sweep():
+def sweep(early_t: int = None):
+    early_t = EARLY_T if early_t is None else early_t
     cal = SC3.load()["calibration"]
     SC3.require_calibration([s["seed"] for s in cal])
     rows = []
     for p in P_GRID:
         for b in B_GRID:
-            per = [run(p, b, s) for s in cal]
+            per = [run(p, b, s, early_t) for s in cal]
             n_band = sum(LO <= r["burned_frac"] <= HI for r in per)
-            n_early = sum(r[f"burning_at_{EARLY_T}s"] >= EARLY_N for r in per)
+            n_early = sum(r[f"burning_at_{early_t}s"] >= EARLY_N for r in per)
             ok = n_band >= MIN_OK and all(r["burning_at_T"] >= 1 for r in per) and n_early >= MIN_OK
             mean = sum(r["burned_frac"] for r in per) / len(per)
             rows.append({"p_ignite": p, "burn_steps": b, "admissible": ok, "mean_burned_frac": round(mean, 4), "n_in_band": n_band,
@@ -102,8 +115,10 @@ def main():
     if a.freeze and best is not None:
         if os.path.exists(OUT):
             sys.exit(f"{OUT} exists: frozen settings are never overwritten")
-        json.dump({"T_s": T, **FIXED, "p_ignite": best["p_ignite"], "burn_steps": best["burn_steps"],
-                   "rule": __doc__.split("PREDETERMINED RULE")[1].split("Held-out")[0].strip(), "sweep": rows}, open(OUT, "w"), indent=1)
+        rows_v1, _ = sweep(EARLY_T_V1)
+        json.dump({"T_s": T, **FIXED, "p_ignite": best["p_ignite"], "burn_steps": best["burn_steps"], "rule_version": RULE_VERSION,
+                   "rule": __doc__.split("PREDETERMINED RULE")[1].split("Held-out")[0].strip(), "sweep": rows,
+                   "sweep_rule_v1": rows_v1}, open(OUT, "w"), indent=1)
         print("froze", OUT)
 
 

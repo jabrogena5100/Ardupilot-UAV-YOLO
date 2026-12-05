@@ -100,8 +100,8 @@ class FireSim:
         self.wind_model = wind_model
         self.diag_factor = float(diag_factor)
         self.fuel = None if fuel is None else [[int(fuel[i][j]) for j in range(self.N)] for i in range(self.N)]
-        self.fuel_spread = dict(DEFAULT_FUEL_SPREAD, **{int(k): float(v) for k, v in (fuel_spread or {}).items()})
-        self.fuel_burn = dict(DEFAULT_FUEL_BURN, **{int(k): tuple(v) for k, v in (fuel_burn or {}).items()})
+        self.fuel_spread = {**DEFAULT_FUEL_SPREAD, **{int(k): float(v) for k, v in (fuel_spread or {}).items()}}
+        self.fuel_burn = {**DEFAULT_FUEL_BURN, **{int(k): tuple(v) for k, v in (fuel_burn or {}).items()}}
         self.ember_p = max(0.0, float(ember_p))
         self.ember_min_cells, self.ember_max_cells = int(ember_min_cells), int(ember_max_cells)
         # embers draw from their own stream so the spread stream is untouched when ember_p = 0
