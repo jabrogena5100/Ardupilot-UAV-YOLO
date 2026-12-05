@@ -111,6 +111,7 @@ class Mirror:
                     "mission": m.get("mission"), "strat": m.get("strat"),
                     "cell": m.get("cell"), "claim": m.get("claim"),
                     "inv": m.get("inv"),        # V2: cell this UAV is diverting to check (absent = searching)
+                    "pm": m.get("pm"),          # v3: planner mode P patrol / I diverting / T tracking (staying on the fire)
                     "last_t": m.get("t", time.time()),
                 })
                 self.agents[sid] = a

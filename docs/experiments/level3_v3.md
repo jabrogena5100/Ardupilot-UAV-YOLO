@@ -42,7 +42,7 @@ checked by re-running the V2 calibration sweep before and after the change; iden
 - 8-neighbour spread, diagonal neighbours x 0.7071 (their centre is sqrt 2 farther), so fires grow round-ish instead of diamond-shaped.
 - Wind "directional", strength 0.6: spread toward the wind's bearing x 1.6, sideways x 1.0, against it x 0.4.
 - Fuel: grass spreads x 2 and burns 0.25-0.75 x B; forest x 1 and 0.5-1.5 x B; road / water / rock never burn. B is swept.
-- Embers: each burning square, each second, has a 0.0003 chance (about one in 11 over a 5-minute burn) to light a square 2-3 squares
+- Embers: each burning square, each second, has a 0.0003 chance (about one in 7 over an average 8-minute forest burn) to light a square 2-3 squares
   downwind (+-30 deg), if it can burn. Lets a fire occasionally jump a road.
 - **Mission length T = 900 s** (V2: 600 s). See 3a.
 

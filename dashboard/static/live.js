@@ -82,8 +82,17 @@ function draw(now) {
   const belief = new Map(); for (const [bi, bj, p] of w.belief || []) belief.set(bi + "," + bj, p);
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const x = i * S, y = (N - 1 - j) * S, f = fireAt(w.fire, N, i, j);
+    if (w.fuel) {                                               // v3 fuel map (simulation truth): grass / forest / does not burn
+      const fu = fireAt(w.fuel, N, i, j);
+      g.fillStyle = fu === 0 ? "rgba(110,140,175,0.42)" : fu === 1 ? "rgba(150,200,70,0.20)" : "rgba(30,90,45,0.28)";
+      g.fillRect(x, y, S, S);
+    }
     if (vis.has(i + "," + j)) { g.fillStyle = "rgba(255,255,255,0.12)"; g.fillRect(x, y, S, S); }
-    if (showT && f === 2) { g.fillStyle = "rgba(110,62,40,0.85)"; g.fillRect(x, y, S, S); }
+    if (showT && f === 2) { g.fillStyle = "rgba(70,45,35,0.92)"; g.fillRect(x, y, S, S);           // burnt scar: dark, hatched
+      g.strokeStyle = "rgba(0,0,0,0.5)"; g.lineWidth = 2; g.beginPath();
+      for (let k = -S; k < S; k += S / 6) { g.moveTo(x + Math.max(0, k), y + Math.max(0, -k)); g.lineTo(x + Math.min(S, S + k), y + Math.min(S, S - k)); }
+      g.stroke(); }
+    if (showT && f === 1) { g.fillStyle = "rgba(255,87,34,0.30)"; g.fillRect(x, y, S, S); }      // burning now
     const p = belief.get(i + "," + j);
     if (showB && p != null) {                                   // yellow (unsure) -> red (sure)
       const r = 255, gg = Math.round(212 * (1 - Math.min(1, p))), a = 0.18 + 0.7 * Math.min(1, p);
@@ -136,8 +145,21 @@ function draw(now) {
   for (const [sid, a] of Object.entries(STATE.agents || {})) {
     const u = uavOf(sid); if (!u || a.lat == null || a.lon == null) continue;
     const [x, y] = toPx(a.lat, a.lon);
-    drawUav(x, y, a.hdg, u.n, a.inv ? "checking smoke" : "", u.color, a.stale);
+    drawUav(x, y, a.hdg, u.n, a.pm === "T" ? "on the fire" : a.inv ? "checking smoke" : "", u.color, a.stale);
   }
+  if (w.wind_dir_deg != null) drawWind(w.wind_dir_deg);
+}
+
+function drawWind(deg) {                                         // v3: the fire's wind, arrow points where the fire is pushed
+  const W = cv.width, cx = W - 64, cy = 64, r = 44, a = (deg * Math.PI) / 180, ux = Math.sin(a), uy = -Math.cos(a);
+  g.save(); g.fillStyle = "rgba(0,0,0,.72)"; g.strokeStyle = "rgba(255,255,255,.5)"; g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, r + 8, 0, 7); g.fill(); g.stroke();
+  g.strokeStyle = "#7fd4ff"; g.fillStyle = "#7fd4ff"; g.lineWidth = 6; g.lineCap = "round";
+  g.beginPath(); g.moveTo(cx - ux * r * 0.75, cy - uy * r * 0.75); g.lineTo(cx + ux * r * 0.45, cy + uy * r * 0.45); g.stroke();
+  const tx = cx + ux * r * 0.85, ty = cy + uy * r * 0.85, px = -uy, py = ux;
+  g.beginPath(); g.moveTo(tx, ty); g.lineTo(tx - ux * 22 + px * 13, ty - uy * 22 + py * 13); g.lineTo(tx - ux * 22 - px * 13, ty - uy * 22 - py * 13); g.closePath(); g.fill();
+  g.fillStyle = "#fff"; g.font = "bold 14px sans-serif"; g.textAlign = "center"; g.fillText("WIND", cx, cy + r + 26);
+  g.restore();
 }
 
 function tile(k, v, rec, hit) {
@@ -146,6 +168,7 @@ function tile(k, v, rec, hit) {
 
 function render() {
   const s = STATE, w = s.world || {}, N = w.N || META.N, agents = s.agents || {}, R = META.recorded || {};
+  for (const e of document.querySelectorAll(".v3k")) e.style.display = w.fuel ? "" : "none";   // fuel legend only for v3 flights
   const live = META.uavs.filter((u) => agents[u.sys] && !agents[u.sys].stale).length;
   const running = s.fog_connected && !s.ended && w.t > 0;
   el("livetag").className = "live" + (running ? "" : " off");
@@ -167,9 +190,9 @@ function render() {
     tile("Mission clock", mmss(w.t) + `<span style="font-size:14px;color:var(--ink-dim)"> / ${mmss(META.duration_s)}</span>`, `scenario ${META.scenario}`),
     tile("First correct detection", perc ? secs(detT) : "no detector", perc ? rec(R.first_true_det_s, secs, R.first_true_det_censored) : "", detT != null),
     tile(visitLabel, secs(visitT), L.first_visit_of === "burning cell" ? "" : rec(R.ign_first_visit_s, secs, R.ign_first_visit_censored), visitT != null),
-    tile("Area flown over", pctf(w.visited_frac), R.n ? "recorded avg at 10:00: " + pctf(R.visited_frac) : ""),
+    tile("Area flown over", pctf(w.visited_frac), R.n ? `recorded avg at ${mmss(R.cap_s || 600)}: ` + pctf(R.visited_frac) : ""),
     tile("Detections right / wrong", perc ? `${w.det_true ?? 0} / <span style="color:${(w.det_false || 0) ? "var(--bad)" : "inherit"}">${w.det_false ?? 0}</span>` : "—",
-      perc ? (R.n ? "recorded avg wrong by 10:00: " + (R.det_false == null ? "—" : Math.round(R.det_false)) : "") : ""),
+      perc ? (R.n ? `recorded avg wrong by ${mmss(R.cap_s || 600)}: ` + (R.det_false == null ? "—" : Math.round(R.det_false)) : "") : ""),
     tile("Squares wrongly 'likely fire'", perc ? String(wrong) : "—", perc ? "map ≥ 50% on unburnt ground, now (no recorded comparison)" : ""),
   ].join("");
   el("recnote").textContent = R.n ? `One simulated demonstration flight${perc ? " (checkpoint seed 0)" : ""} next to recorded benchmarks: the mean of ${R.n} recorded flight${R.n > 1 ? "s" : ""} `
@@ -179,7 +202,8 @@ function render() {
   el("fleet").innerHTML = META.uavs.map((u) => {
     const a = agents[u.sys] || {}, own = u.cells.filter((c) => vis.has(c[0] + "," + c[1])).length;
     const spd = a.vx != null && a.vy != null ? Math.hypot(a.vx, a.vy).toFixed(1) : "—";
-    const doing = s.ended ? "flight over" : a.lat == null ? "not connected yet" : a.inv ? `checking smoke at square (${a.inv[0]}, ${a.inv[1]})` : "searching its half";
+    const doing = s.ended ? "flight over" : a.lat == null ? "not connected yet" : a.pm === "T" && a.inv ? `staying on the fire, watching square (${a.inv[0]}, ${a.inv[1]})`
+      : a.inv ? `checking smoke at square (${a.inv[0]}, ${a.inv[1]})` : "searching its half";
     return `<div class="uav${a.stale ? " stale" : ""}" title="MAVLink sysid ${u.sys}; last packet ${a.age_s != null ? a.age_s + " s ago" : "—"}">
       <span class="badge-n" style="background:${u.color}">${u.n}</span>
       <div class="name" style="color:${u.color}">${esc(u.label)}<small>${esc(u.region)}</small></div>
