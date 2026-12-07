@@ -182,6 +182,43 @@ the 2 GB VM), not by the run; it is not counted and was not repeated.
 
 ---
 
-## Results
+## Results (held-out, 120 flights, 2026-12-05 18:54 to 2026-12-07 06:33 UTC)
 
-(pending)
+Full tables: `docs/experiments/level3_v3/summary.md` (generated), per flight `per_run.csv`, contrasts `contrasts.json`; flight logs in
+`local_data/level3_v3/final/results/` (not committed). Fire check: all 120 flown fires match the offline simulation
+(`eval/level3_v3_figures.py --check`, 0 mismatching runs). Read with the section 9 rule (>= 6 of 8 scenarios share the sign of the mean;
+timing differences under 70 s = about equal; no significance claims). Map rule for every arm: `unconfirmed` (section 10).
+
+**Run log.** 120/120 completed, no failed attempt. The VM restarted on 2026-12-06 during the teardown of v3-R10s0-4003: its result files
+were empty on disk (data not flushed). Its results were never read; it was re-flown unchanged on 2026-12-07 (same config), and the empty
+copy is kept as `v3-R10s0-4003.stale_lost_vm_crash`. The flight started at the time of the restart (v3-R10s1-4003) was re-flown from
+the start by the resumable queue (partial copy `.stale*`).
+
+Family means over the 8 scenarios (each scenario = mean over seeds):
+
+| | patrol2 | A | B | C100 | C10 | R10 |
+|---|---|---|---|---|---|---|
+| M1 fire in view after first detection | - | 0.895 | 0.432 | 0.890 | 0.835 | 0.308 |
+| M3 time on false alarms (UAV-s, of 1,800) | 0 | 9 | 586 | 11 | 114 | 636 |
+| first correct detection (s, 900 = none) | 900 | 425 | 426 | 439 | 445 | 376 |
+| M2 new burning squares seen within 120 s | 0.23 | 0.18 | 0.19 | 0.15 | 0.17 | 0.14 |
+| coverage at 900 s | 0.63 | 0.47 | 0.35 | 0.48 | 0.45 | 0.28 |
+| first visit of the start square (s) | 528 | 647 | 714 | 670 | 690 | 771 |
+
+**Q1 (A vs B vs C100).** Once the fire is detected, A and C100 keep it in view ~89% of the time against 43% for B (7/7 scenarios with a
+detection), and spend ~10 UAV-s on false alarms against 586 for B (8/8). Cause, seen in the logs: B fires again and again on the same
+empty squares, its belief there stays near 1, and under "leave only when belief drops" both UAVs stay on them (the pilot finding; the
+`unconfirmed` fallback did not remove it, as expected in section 10). Time to the first correct detection does not differ (~430 s, no
+clear direction). A and C100 do not differ on any metric.
+
+**Q2 (detector arms vs patrol).** The patrol covers more of the map (0.63 vs 0.35-0.48, 8/8) and reaches the start square earlier
+(7/8 or 8/8) for every family: a tracking UAV stops searching. No family is consistently better or worse than the patrol at seeing
+newly burning squares within 120 s (M2). The patrol has no detector, so it never declares a fire (its "first detection" is 900 s).
+
+**Q3 (C10 vs R10: does synthetic data added to 2 real clips help in flight?).** Yes, on the pre-registered flight metrics: C10 spends
+522 UAV-s less on false alarms (8/8 scenarios) and keeps the fire in view 53 points more of the time after detection (6/7). The first
+correct detection is about equal (+69 s for C10, under the 70 s noise line). M2 shows no clear direction. R10 has 2 seeds, C10 3.
+
+**Limits.** 8 scenarios; seeds within a scenario are not independent. One fire (4020) never spreads. Plume images do not follow the
+fire's wind and the fuel map is not drawn in the camera images (section 3). TRACK and the map rule were fixed before the held-out run
+and not tuned; the B / R10 lock-on is a result of this rule set, not of the detector alone.

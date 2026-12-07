@@ -701,3 +701,10 @@ The FASDD test images were copied from the RunPod volume export (pod job `eval/r
   squares, 940 UAV-s) -> map rule `unconfirmed` for every arm. Fallback check flight stopped by the host's low-memory guard (not counted).
 * Held-out queue planned in `local_data/level3_v3/final/` (batch 1 = 80 flights ~23 h, batch 2 = 40 flights ~11.5 h); **not started**:
   the Claude Code session stops background jobs when the 2 GB VM runs low on memory, so the owner starts it (see the push report).
+
+## 2026-12-07 Level 3 v3 held-out run complete (120 flights, CPU, no spend)
+
+Results in `docs/experiments/level3_v3.md` (Results) and `docs/experiments/level3_v3/summary.md`. A and C100 track the fire (in view
+~89% after detection, ~10 UAV-s false alarms); B and R10 lock onto repeated false alarms (586 / 636 UAV-s). Detection time equal across
+models (~430 s). Patrol covers more and reaches the start square earlier than every detector arm. C10 beats R10 on false alarms (8/8)
+and fire-in-view (6/7). One run (R10s0-4003) lost to a VM restart before flushing; re-flown unchanged.
