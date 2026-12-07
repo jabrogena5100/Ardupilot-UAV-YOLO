@@ -708,3 +708,5 @@ Results in `docs/experiments/level3_v3.md` (Results) and `docs/experiments/level
 ~89% after detection, ~10 UAV-s false alarms); B and R10 lock onto repeated false alarms (586 / 636 UAV-s). Detection time equal across
 models (~430 s). Patrol covers more and reaches the start square earlier than every detector arm. C10 beats R10 on false alarms (8/8)
 and fire-in-view (6/7). One run (R10s0-4003) lost to a VM restart before flushing; re-flown unchanged.
+* 2026-12-07 deck (claude.ai artifact, private): 5 V3 slides added (why, fire with the 4001 arrival map, TRACK, result table, C10 vs
+  R10); cover, limits, integrity (4-CPU VM, 5/5 pre-registered) and close updated; every slide's speaker notes = `docs/v3/SLIDE_SCRIPT.md`.
