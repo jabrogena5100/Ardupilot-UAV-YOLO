@@ -83,9 +83,10 @@ def build_config_v3(model: str, scenario: int) -> dict:
 def build_config_v31(model: str, scenario: int) -> dict:
     from eval import level3_v3 as V3
     from eval import level3_v31 as V31
-    sc = {s["seed"]: s for s in V31.load_scenarios()["heldout"]}
+    allsc = V31.load_scenarios()
+    sc = {s["seed"]: s for k in ("heldout", "calibration") for s in allsc[k] if s.get("flying", True)}   # practice maps for approval flights
     if scenario not in sc:
-        raise SystemExit(f"--v31 scenario must be one of the held-out scenarios {sorted(sc)}")
+        raise SystemExit(f"--v31 scenario must be one of {sorted(sc)}")
     fire = json.load(open(V3.FIRE))
     arm = MODELS[model]["arm"] or "patrol2"
     cfg = V31.make_config(V31.base_config(fire), arm, sc[scenario], fire, V3.tau_table(), json.load(open(V3.MAP_PARAMS)))
@@ -186,7 +187,7 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--v3", action="store_true", help="fly a Level 3 v3 flight (TRACK, wind/fuel fire, random start, 900 s); scenario 4001 by default")
     ap.add_argument("--v31", action="store_true", help="fly a Level 3 v3.1 flight (fire starts in the middle, TRACK follows the spread, "
-                    "each UAV works its own half, 600 s); scenario 4001 by default")
+                    "both UAVs split the fire equally, 600 s); scenario 4001 by default")
     a = ap.parse_args()
     if a.v31:
         a.v3 = True

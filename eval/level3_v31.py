@@ -10,8 +10,9 @@ tau, s, f, arms, batches, agent seeds, the 8 held-out maps' fuel and wind):
      (track_own_half, dedup_scope "half") was piloted first and left one UAV idle when the fire stayed in the other half.
   3. The fire starts in the middle: the start square is drawn (fixed by seed) from the burnable cells of the centre 2 x 2 block
      (i, j in 4..5), which straddles the two halves; if none can burn, from the centre 4 x 4 block. Flight length T = 600 s.
-  4. (after the pilot) every arm holds over take-off until the run starts, then turns 360 degrees in place over 24 s; TRACK counts a
-     waypoint done after 2 camera looks at it (docs/experiments/level3_v31.md section 5).
+  4. (after the pilots) every arm holds over take-off until the run starts, then flies 140 m into its own half, faces the centre and
+     holds ~3 frames (start look; replaced a 360-degree scan that missed the fire in pilot 4); TRACK counts a waypoint done after 2
+     camera looks at it (docs/experiments/level3_v31.md section 5). Analysis: eval/level3_v31_analyze.py (fire-focused measures).
 
     python3 eval/level3_v31.py scenarios                       # write / verify eval/level3_v31_scenarios.json
     python3 eval/level3_v31.py plan --split heldout --out local_data/level3_v31/final

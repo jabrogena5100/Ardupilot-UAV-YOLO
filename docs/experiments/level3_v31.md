@@ -16,9 +16,9 @@ means (the other UAV, the approach, or false alarms). v3's "follows the front" w
 1. **Probe** (`planning/priority.py`, `track_probe`): TRACK's candidate squares = the fire's front squares plus the in-grid 8-neighbours of
    the fire that are not hot (probes). Least recently looked first, ties nearest. Fire squares dwell 16 s, probes 8 s. A probe that shows
    smoke turns hot and joins the fire, so the UAV follows the spread. Leaving is unchanged: when no square of the fire is at p >= p_keep.
-2. **Own half** (`dedup_scope: half`, `track_own_half`): each UAV investigates and tracks only squares of its own half (the existing
-   halves partition). Per-fire de-duplication is replaced: a fire spanning the middle is worked from both sides; TRACK ends for a UAV when
-   none of the fire is in its half.
+2. **Both UAVs work the fire, split equally** (`track_split`, `dedup_investigate: false`; replaced the own-half rule, see section 5,
+   pilot 4): both UAVs go to every fire; TRACK's candidate squares are sorted along the fire's longer extent and UAV k takes the k-th
+   half, so each works an equal share wherever the fire burns (owner: "it has to be equal").
 3. **Fire starts in the middle** (`eval/level3_v31.py`, pinned in `eval/level3_v31_scenarios.json`): the start square is drawn, fixed by
    seed (`random.Random("v31-centre-<seed>")`), from the burnable squares of the centre 2 x 2 block (i, j in 4..5), which straddles the
    halves (4 x 4 block if none burns). Fuel map, wind and fire settings are v3's, unchanged (`eval/level3_v3_fire.json`).
@@ -31,15 +31,22 @@ settings were not re-tuned for the centre start or the shorter window (stated, n
 Not changed: detector rates s, f, tau per arm; map rule `unconfirmed` (v3 section 10); stand-off 70 m; arms, seeds, batches
 (batch 1 patrol2, A0-2, B2s0-2, C100s0-2; batch 2 C10s0-2, R10s0-1), the 8 held-out maps, the queue order rule.
 
-## 3. Metrics, questions, reading rule
+## 3. Metrics, questions, reading rule (revised 2026-12-08, before any held-out v3.1 flight)
 
-As v3 sections 7 and 9, computed by `eval/level3_v3_analyze.py --T 600` over [0, 600 s]: M1 fire in view after first detection, M2 new
-burning squares seen within 120 s, M3 time on false alarms, first correct detection, first visit of the start square, coverage, false
-detection records. Added, descriptive: squares tracked per flight (distinct TRACK waypoints) and tracking UAVs per flight. Questions:
-(1) A vs B vs C100, (2) each family vs patrol, (3) C10 vs R10. Consistent = mean difference and >= 6 of 8 scenarios share its sign;
-timing differences under 70 s read as noise; no significance. The expectation written now: M2 rises against v3 for A and C100 (probes
-find spread); B's false-alarm lock is not addressed by these changes. Note the centre start makes first detection much easier (the UAVs
-take off next to it), so first detection and first visit say little in v3.1.
+Owner decision 2026-12-08: the measures focus on watching the fire, not on area flown. Computed by `eval/level3_v31_analyze.py` over
+[0, 600 s] at the fog's 2 Hz ticks, both UAVs, "in view" = inside a UAV camera footprint (v3's projection):
+- **F1** share of the burning squares in view, averaged over ticks with fire (how much of the fire is being watched);
+- **F2** age of the picture of the fire: per burning square, seconds since last in view (since ignition if never), averaged (lower better);
+- **F3** share of the burning squares on the drones' shared map (p >= p_keep 0.25), averaged over ticks;
+- **F4** squares on the map at p >= 0.25 that have not started burning, averaged over ticks (lower better);
+- **F5** burning squares ever seen while burning (share); **F6** new burning squares seen within 120 s of igniting (v3 M2);
+- **F7** first correct detection; **F8** UAV-seconds on false alarms (v3 M3).
+Descriptive only: area flown over (v3 "coverage"), squares tracked per UAV, track balance (seconds tracking the real fire, smaller UAV /
+larger UAV; 1 = equal), false detection records.
+Questions: (1) A vs B vs C100 on F1-F4, F8; (2) each family vs patrol on F1, F2, F5, F6; (3) C10 vs R10 on F1-F4, F8. Consistent = mean
+difference and >= 6 of 8 scenarios share its sign; timing differences under 70 s read as noise; no significance. Expectation written
+now: A and C100 beat the patrol on F1-F3 (they stay on the fire); B's false-alarm lock shows in F4 and F8. The centre start makes first
+detection easy, so F7 says little in v3.1.
 
 ## 4. Pilot (calibration scenario 3001 only)
 
@@ -69,7 +76,18 @@ from about 100 s (22 distinct squares), the east UAV started tracking at about 4
 map 14 squares vs 22 burning at 600 s; M2 0.41; burning squares ever seen 0.56; no false alarms. All logs and metrics computed.
 
 **Measured wall time** 730-760 s per flight: 120 flights ~24.5 h (batch 1, 80 flights ~16.3 h; batch 2, 40 flights ~8.2 h).
-No further change after pilot 3; the held-out queue runs the code at this commit.
+
+**Pilot 4** (3001, A0, own-half replaced by the equal split after the owner saw one UAV idle in pilot 2; 360-degree scan): the scan
+missed the fire (first correct detection 384 s). Fix: **start look**: after the run starts each UAV flies 140 m into its own half,
+faces the centre and holds about 3 frames (`perception.start_look_m`), every arm including the patrol.
+
+**Pilot 5** (start look + equal split) was cut off twice: once by a VM restart, once stopped by the owner to watch a v3 flight. The
+approval flight (section 6) replaces it.
+
+## 6. Approval flight
+
+One live A0 flight on calibration 3001 (the fire runs east behind a road, the case where one UAV sat idle), watched by the owner,
+analysed with the section 3 measures. The held-out queue starts only after the owner approves it.
 
 ## Results
 
