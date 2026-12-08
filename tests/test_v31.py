@@ -58,6 +58,25 @@ class TestTrackProbe(unittest.TestCase):
         self.assertNotEqual(nxt, (2, 2))
         self.assertNotEqual(nxt, (3, 3))                                  # (3,3) was just in view: older squares first
 
+    def test_split_equal(self):
+        fire = [(6, 2), (6, 3), (6, 4), (6, 5), (6, 6), (6, 7)]          # a fire long in j, entirely in the east half
+        got = []
+        for k in (0, 1):
+            p = planner(probe=True, split=(k, 2))
+            heat(p, fire, 0.0)
+            p.start_track((6, 4), 0.0)
+            p.track_update(None, 1.0, False)
+            got.append(p.track_cands)
+        self.assertTrue(got[0] and got[1])
+        self.assertFalse(got[0] & got[1])                                  # disjoint
+        self.assertLessEqual(abs(len(got[0]) - len(got[1])), 1)          # equal
+        self.assertLess(max(c[1] for c in got[0]), min(c[1] for c in got[1]) + 1)   # split along the long (j) axis
+        p = planner(probe=True, split=(1, 2))                            # one candidate: the second UAV takes it too
+        heat(p, [(2, 2)], 0.0)
+        p.start_track((2, 2), 0.0)
+        p.track_update(None, 1.0, False)
+        self.assertTrue(p.track_cands)
+
     def test_own_area(self):
         west = {(i, j) for i in range(5) for j in range(10)}
         p = planner(probe=True, area=west)
@@ -81,8 +100,8 @@ class TestHarnessV31(unittest.TestCase):
             c = yaml.safe_load(open(os.path.join(d, "v31-A0-4001.yaml")))
             self.assertEqual(c["fog_tracker"]["max_seconds"], 600)
             pl = c["perception"]["planner"]
-            self.assertEqual((pl["track_probe"], pl["track_own_half"], pl["dedup_scope"], pl["decay_mode"]),
-                             (True, True, "half", "unconfirmed"))
+            self.assertEqual((pl["track_probe"], pl["track_split"], pl["track_own_half"], pl["dedup_investigate"], pl["decay_mode"]),
+                             (True, True, False, False, "unconfirmed"))
             self.assertEqual(c["perception"]["start_scan_s"], 24.0)
             for s in V.load_scenarios()["heldout"]:
                 i, j = s["ignitions"][0]

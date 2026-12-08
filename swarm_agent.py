@@ -192,13 +192,14 @@ class Agent:
                   flush=True)
             if plcfg.get("track"):
                 own = bool(plcfg.get("track_own_half", False)) and self._allowed is not None
+                split = (self.partition_id, self.partition_n) if plcfg.get("track_split") else None
                 self.planner.enable_track(link=int(plcfg.get("track_link", 2)), dwell_s=float(plcfg.get("track_dwell_s", 16.0)),
                                           probe=bool(plcfg.get("track_probe", False)),
                                           probe_dwell_s=float(plcfg.get("track_probe_dwell_s", 8.0)),
-                                          area=self._allowed if own else None)
+                                          area=self._allowed if own else None, split=split)
                 print(f"[agent] planner: TRACK on (standoff {plcfg.get('track_standoff_m', 70.0)} m, dwell {self.planner.track_dwell_s} s, "
                       f"link {self.planner.track_link}, probe {self.planner.track_probe} {self.planner.track_probe_dwell_s} s, "
-                      f"own half {own})", flush=True)
+                      f"own half {own}, split {split})", flush=True)
         elif plcfg.get("mode") not in (None, "reactive"):
             raise SystemExit(f"perception.planner.mode must be 'reactive' or 'map', got {plcfg.get('mode')!r}")
         # V2 multi-UAV evidence sharing (map mode only):

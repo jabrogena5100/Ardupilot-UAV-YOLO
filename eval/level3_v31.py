@@ -5,8 +5,9 @@ eval/level3_v31.py — Level 3 v3.1 runs (pre-registration: docs/experiments/lev
 v3.1 = v3 (eval/level3_v3.py) with three changes, everything else identical (fire settings, map rule `unconfirmed`, per-arm checkpoints,
 tau, s, f, arms, batches, agent seeds, the 8 held-out maps' fuel and wind):
   1. TRACK probes the fire's neighbours (track_probe, 8 s dwell) so the spread reaches the map and the UAV follows it.
-  2. Each UAV investigates and tracks only its own half (dedup_scope "half", track_own_half), so a fire spanning the middle is worked
-     from both sides.
+  2. Both UAVs go to every fire (no investigation de-duplication) and split it equally (track_split): candidates sorted along the
+     fire's longer extent, UAV k takes the k-th half (owner after the pilots: "it has to be equal"). The own-half variant
+     (track_own_half, dedup_scope "half") was piloted first and left one UAV idle when the fire stayed in the other half.
   3. The fire starts in the middle: the start square is drawn (fixed by seed) from the burnable cells of the centre 2 x 2 block
      (i, j in 4..5), which straddles the two halves; if none can burn, from the centre 4 x 4 block. Flight length T = 600 s.
   4. (after the pilot) every arm holds over take-off until the run starts, then turns 360 degrees in place over 24 s; TRACK counts a
@@ -36,7 +37,8 @@ from wildfire_sim import FUEL_NONE  # noqa: E402
 T_S = 600
 START_SCAN_S = 24.0   # hold until the run starts, then one 360-degree turn in place (frames every 4 s -> 6 looks, 60 degrees apart)
 SCEN_PATH = os.path.join(ROOT, "eval", "level3_v31_scenarios.json")
-TRACK31 = dict(V3.TRACK, track_probe=True, track_probe_dwell_s=8.0, track_own_half=True)
+# both UAVs work every fire and split it equally (owner, after watching pilot flights: "it has to be equal"); no per-half restriction
+TRACK31 = dict(V3.TRACK, track_probe=True, track_probe_dwell_s=8.0, track_own_half=False, track_split=True)
 N = SC3.N
 
 
@@ -68,7 +70,7 @@ def make_config(base, arm, scen, fire, taus, params):
     pl = cfg["perception"].get("planner") or {}
     if pl.get("mode") == "map":
         pl.update(TRACK31)
-        pl["dedup_scope"] = "half"
+        pl["dedup_investigate"] = False            # both UAVs go to the fire; TRACK splits it between them
     return cfg
 
 

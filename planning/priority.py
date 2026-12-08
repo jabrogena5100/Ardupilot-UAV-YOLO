@@ -59,6 +59,9 @@ Level 3 v3.1 additions (docs/experiments/level3_v31.md; both off by default, so 
                `track_looks` camera frames (own or peer) since it was chosen: the camera sees ~300 m wide, so the target is usually
                in view before the UAV reaches its stand-off point; every square in a frame counts as looked at (oldest-first order).
   area=cells   candidates are restricted to these cells (the UAV's own half); tracking ends when the fire has no cell there.
+  split=(k, n) the n UAVs on one fire share it equally: candidates are sorted along the fire's longer extent (ties by the other
+               coordinate) and UAV k takes the k-th of n equal slices; with too few candidates for its slice it takes them all.
+               Every UAV computes this from the shared map, so the split agrees without messages.
 """
 
 from __future__ import annotations
@@ -125,6 +128,7 @@ class PriorityPlanner:
         self.track_probe = False
         self.track_probe_dwell_s = 8.0
         self.track_area: Optional[Set[Cell]] = None
+        self.track_split: Optional[Tuple[int, int]] = None
         self.track_cands: Set[Cell] = set()
         self.track_looks = 2
         self._wp_seen = 0
@@ -139,12 +143,13 @@ class PriorityPlanner:
     # ---------------- v3 TRACK ----------------
 
     def enable_track(self, link: int = 2, dwell_s: float = 16.0, probe: bool = False, probe_dwell_s: float = 8.0,
-                     area: Optional[Iterable[Cell]] = None) -> None:
+                     area: Optional[Iterable[Cell]] = None, split: Optional[Tuple[int, int]] = None) -> None:
         if self.map is None:
             raise ValueError("TRACK needs map mode")
         self.track_enabled, self.track_link, self.track_dwell_s = True, int(link), float(dwell_s)
         self.track_probe, self.track_probe_dwell_s = bool(probe), float(probe_dwell_s)
         self.track_area = None if area is None else {(int(i), int(j)) for i, j in area}
+        self.track_split = None if split is None else (int(split[0]), max(1, int(split[1])))
 
     @property
     def tracking(self) -> bool:
@@ -200,6 +205,14 @@ class PriorityPlanner:
                       if 0 <= c[0] + di < n and 0 <= c[1] + dj < n and (c[0] + di, c[1] + dj) not in hot}
         if self.track_area is not None:
             cands &= self.track_area
+        if self.track_split is not None and cands:
+            k, m = self.track_split
+            ext = [max(c[a] for c in group) - min(c[a] for c in group) for a in (0, 1)]
+            ax = 0 if ext[0] >= ext[1] else 1
+            order = sorted(cands, key=lambda c: (c[ax], c[1 - ax]))
+            lo, hi = (len(order) * k) // m, (len(order) * (k + 1)) // m
+            mine = order[lo:hi]
+            cands = set(mine) if mine else set(order)
         return sorted(cands)
 
     def track_update(self, cur_cell: Optional[Cell], now: float, at_waypoint: bool) -> Optional[Cell]:
@@ -212,7 +225,7 @@ class PriorityPlanner:
             return None
         self.track_cands = set(front)
         wp = self.track_wp
-        if self.track_probe or self.track_area is not None:
+        if self.track_probe or self.track_area is not None or self.track_split is not None:
             need_new = wp is None or wp not in self.track_cands or (self.track_probe and self._wp_seen >= self.track_looks)
             if need_new and wp is not None and self._wp_seen >= self.track_looks:
                 self.track_last_look[wp] = self._now
