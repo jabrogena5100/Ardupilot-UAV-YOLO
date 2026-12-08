@@ -102,12 +102,12 @@ class TestHarnessV31(unittest.TestCase):
             pl = c["perception"]["planner"]
             self.assertEqual((pl["track_probe"], pl["track_split"], pl["track_own_half"], pl["dedup_investigate"], pl["decay_mode"]),
                              (True, True, False, False, "unconfirmed"))
-            self.assertEqual(c["perception"]["start_scan_s"], 24.0)
+            self.assertEqual(c["perception"]["start_look_m"], 140.0)
             for s in V.load_scenarios()["heldout"]:
                 i, j = s["ignitions"][0]
                 self.assertTrue(3 <= i <= 6 and 3 <= j <= 6)
             p = yaml.safe_load(open(os.path.join(d, "v31-patrol2-4001.yaml")))
-            self.assertEqual(p["perception"]["start_scan_s"], 24.0)
+            self.assertEqual(p["perception"]["start_look_m"], 140.0)
             self.assertEqual(p["fire_model"]["initial_ignitions"], c["fire_model"]["initial_ignitions"])
 
 

@@ -35,7 +35,8 @@ from eval import level3_v3_scenarios as SC3  # noqa: E402
 from wildfire_sim import FUEL_NONE  # noqa: E402
 
 T_S = 600
-START_SCAN_S = 24.0   # hold until the run starts, then one 360-degree turn in place (frames every 4 s -> 6 looks, 60 degrees apart)
+START_LOOK_M = 140.0  # hold until the run starts, then look at the centre from 140 m inside our own half for 3 frames (after pilot 4;
+                      # the 24 s 360-degree scan of pilots 2-4 saw a fresh centre fire in pilot 2 but missed it in pilot 4)
 SCEN_PATH = os.path.join(ROOT, "eval", "level3_v31_scenarios.json")
 # both UAVs work every fire and split it equally (owner, after watching pilot flights: "it has to be equal"); no per-half restriction
 TRACK31 = dict(V3.TRACK, track_probe=True, track_probe_dwell_s=8.0, track_own_half=False, track_split=True)
@@ -66,7 +67,7 @@ def load_scenarios() -> dict:
 def make_config(base, arm, scen, fire, taus, params):
     cfg = V3.make_config(base, arm, scen, fire, taus, params)
     cfg["experiment_tag"] = f"v31-{arm}-{scen['seed']}"
-    cfg["perception"]["start_scan_s"] = START_SCAN_S          # every arm, patrol included
+    cfg["perception"]["start_look_m"] = START_LOOK_M          # every arm, patrol included
     pl = cfg["perception"].get("planner") or {}
     if pl.get("mode") == "map":
         pl.update(TRACK31)

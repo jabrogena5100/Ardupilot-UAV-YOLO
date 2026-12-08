@@ -239,6 +239,14 @@ class Agent:
         # v3.1 start (docs/experiments/level3_v31.md): hold position until the run starts, then turn 360 degrees in place over
         # start_scan_s before the mission, so the camera looks all round the take-off area once. 0 = off (all earlier versions).
         self.start_scan_s = float(pcfg.get("start_scan_s", 0.0))
+        # v3.1 start look (replaces the scan after pilot 4): at the run start fly start_look_m from the map centre into this UAV's own
+        # half, face the centre and hold start_look_hold_s (3 frames at 0.25 Hz) so the centre squares are seen at the camera's best
+        # range; then the mission. Ends after start_look_max_s whatever happens. 0 = off.
+        self.start_look_m = float(pcfg.get("start_look_m", 0.0))
+        self.start_look_hold_s = float(pcfg.get("start_look_hold_s", 13.0))
+        self.start_look_max_s = float(pcfg.get("start_look_max_s", 60.0))
+        self._look_arrived: Optional[float] = None
+        self._look_done = False
         self._run_start: Optional[float] = None
         self._scan_yaw0: Optional[float] = None
         # Camera look direction = vehicle heading. Off by default (the vehicle then holds its takeoff yaw); the paired
@@ -726,6 +734,30 @@ class Agent:
                     self.reset_mission_state()
                     ve = max(ve, 0.5)
             return vn, ve, self._alt_hold_vz(mine), tag
+
+        # --- 2b'. v3.1 start look: wait for the run start, then look at the centre from a stand-off point in our own half ---
+        if self.start_look_m > 0 and lat is not None and lon is not None and not self._look_done:
+            if self._run_start is None:
+                self._pmode = "P"
+                return 0.0, 0.0, self._alt_hold_vz(mine), "HOLD:await-run-start"
+            mid = self.N // 2
+            cs = [self.grid.cell_center_ne(i, j) for i in (mid - 1, mid) for j in (mid - 1, mid)]
+            cn, ce = sum(c[0] for c in cs) / 4.0, sum(c[1] for c in cs) / 4.0
+            own = [self.grid.cell_center_ne(i, j) for i, j in (self._allowed or [])] or [(cn, ce + 1.0)]
+            on, oe = sum(c[0] for c in own) / len(own) - cn, sum(c[1] for c in own) / len(own) - ce
+            norm = math.hypot(on, oe) or 1.0
+            gn, ge = cn + self.start_look_m * on / norm, ce + self.start_look_m * oe / norm
+            me_n, me_e = latlon_to_ne(lat, lon, self.grid.cfg.lat0, self.grid.cfg.lon0)
+            vn, ve, d = self._velocity_to(gn, ge, me_n, me_e)
+            self._yaw_override = math.atan2(ce - me_e, cn - me_n)         # face the centre (compass bearing, rad)
+            el = now - self._run_start
+            if d < 10.0 and self._look_arrived is None:
+                self._look_arrived = now
+            if el > self.start_look_max_s or (self._look_arrived is not None and now - self._look_arrived >= self.start_look_hold_s):
+                self._look_done = True
+                self._vp(f"START LOOK done after {el:.0f} s")
+            else:
+                return vn, ve, self._alt_hold_vz(mine), "LOOK:centre"
 
         # --- 2b. v3.1 start scan: wait for the run start, then one slow turn in place ---
         if self.start_scan_s > 0 and lat is not None and lon is not None:
