@@ -60,7 +60,16 @@ probes are visited and the fire on the map grew (1 -> 6 squares while tracking),
    every square in a frame counts as looked at for the oldest-first order (arrival + dwell stays as a fallback).
 Drone 1 (west) did not track in pilot 1: 3001's fire runs almost entirely east (offline: 43 of 45 squares). Expected, not a bug.
 
-**Pilot 2** (same flight, after the fixes): (pending)
+**Pilot 2** (3001, A0, after the fixes; 736 s wall): first correct detection 8 s (pilot 1: 355 s); the east UAV tracked 502 s and looked
+at 23 distinct squares (pilot 1: 4); squares on the map at p >= p_keep at 600 s 18 vs 37 burning (pilot 1: 6); M2 0.31 (0.16); burning
+squares ever seen 0.42 (0.20); no false alarms. The west UAV patrolled (fire east only).
+
+**Pilot 3** (calibration 3003, A0, a fire that spreads into both halves; 730 s wall): first correct detection 5 s; the west UAV tracked
+from about 100 s (22 distinct squares), the east UAV started tracking at about 480 s when the fire crossed into its half (4 squares);
+map 14 squares vs 22 burning at 600 s; M2 0.41; burning squares ever seen 0.56; no false alarms. All logs and metrics computed.
+
+**Measured wall time** 730-760 s per flight: 120 flights ~24.5 h (batch 1, 80 flights ~16.3 h; batch 2, 40 flights ~8.2 h).
+No further change after pilot 3; the held-out queue runs the code at this commit.
 
 ## Results
 
