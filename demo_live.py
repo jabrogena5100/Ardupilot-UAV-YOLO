@@ -112,7 +112,7 @@ def recorded_v3(arm: str, scenario: int, path: str = V3_RECORDED_CSV, cap: float
             "first_true_det_censored": sum(1 for r in rows if r.get("first_true_det_s") in (None, "")) if det else None,
             "ign_first_visit_s": mean("ign_first_visit_s", True),
             "ign_first_visit_censored": sum(1 for r in rows if r.get("ign_first_visit_s") in (None, "")),
-            "visited_frac": mean("visited_frac"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
+            "visited_frac": mean("visited_frac"), "burning_ever_seen": mean("burning_ever_seen"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
 
 
 def build_config(model: str, dedup: str, scenario: int) -> dict:
@@ -146,7 +146,7 @@ def recorded(arm: str, scenario: int, path: str = RECORDED_CSV) -> dict:
             "first_true_det_s": mean("first_true_det_s", capped=True) if det else None,
             "first_true_det_censored": censored("first_true_det_s") if det else None,
             "ign_first_visit_s": mean("ign_first_visit_s", capped=True), "ign_first_visit_censored": censored("ign_first_visit_s"),
-            "visited_frac": mean("visited_frac"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
+            "visited_frac": mean("visited_frac"), "burning_ever_seen": mean("burning_ever_seen"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
 
 
 def build_meta(cfg: dict, model: str, dedup: str, scenario: int, v3: bool = False, v31: bool = False) -> dict:
@@ -161,12 +161,14 @@ def build_meta(cfg: dict, model: str, dedup: str, scenario: int, v3: bool = Fals
     perc = cfg["perception"]
     return {"origin": cfg["origin"], "miles": cfg["grid"]["miles"], "N": N, "uavs": uavs, "duration_s": cfg["fog_tracker"]["max_seconds"],
             "model": m["label"], "model_sub": m["sub"], "arm": arm, "scenario": scenario,
-            "dedup": None if model == "patrol" else DEDUP[dedup], "perception": bool(perc.get("enabled")) and model != "patrol",
+            "dedup": None if model == "patrol" else ("both drones share the fire equally" if v31 else DEDUP[dedup]), "perception": bool(perc.get("enabled")) and model != "patrol",
             "weights": os.path.basename(perc.get("weights", "")) if model != "patrol" else None,
             "conf_threshold": perc.get("conf_threshold") if model != "patrol" else None,
             "ignition": cfg["fire_model"].get("initial_ignitions"),
             "recorded": (recorded_v3(arm, scenario, V31_RECORDED_CSV, 600.0) if v31 else recorded_v3(arm, scenario)) if v3
-            else recorded(arm, scenario), "truth": TRUTH, "version": "v3" if v3 else "v2"}
+            else recorded(arm, scenario), "version": "v3.1" if v31 else "v3" if v3 else "v2",
+            "truth": TRUTH[:-1] + [[TRUTH[-1][0], TRUTH[-1][1].replace("level3_multi_fire.md", "level3_v31.md" if v31 else "level3_v3.md")]]
+            if v3 else TRUTH}
 
 
 def default_python() -> str:

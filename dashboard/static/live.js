@@ -190,7 +190,9 @@ function render() {
     tile("Mission clock", mmss(w.t) + `<span style="font-size:14px;color:var(--ink-dim)"> / ${mmss(META.duration_s)}</span>`, `scenario ${META.scenario}`),
     tile("First correct detection", perc ? secs(detT) : "no detector", perc ? rec(R.first_true_det_s, secs, R.first_true_det_censored) : "", detT != null),
     tile(visitLabel, secs(visitT), L.first_visit_of === "burning cell" ? "" : rec(R.ign_first_visit_s, secs, R.ign_first_visit_censored), visitT != null),
-    tile("Area flown over", pctf(w.visited_frac), R.n ? `recorded avg at ${mmss(R.cap_s || 600)}: ` + pctf(R.visited_frac) : ""),
+    tile("Fire covered", L.fire_total ? pctf(L.fire_seen / L.fire_total) : "—",
+      (L.fire_total ? `${L.fire_seen} of ${L.fire_total} squares that caught fire were seen while burning` : "squares seen while burning")
+      + (R.n && R.burning_ever_seen != null ? ` · recorded avg at ${mmss(R.cap_s || 600)}: ` + pctf(R.burning_ever_seen) : "")),
     tile("Detections right / wrong", perc ? `${w.det_true ?? 0} / <span style="color:${(w.det_false || 0) ? "var(--bad)" : "inherit"}">${w.det_false ?? 0}</span>` : "—",
       perc ? (R.n ? `recorded avg wrong by ${mmss(R.cap_s || 600)}: ` + (R.det_false == null ? "—" : Math.round(R.det_false)) : "") : ""),
     tile("Squares wrongly 'likely fire'", perc ? String(wrong) : "—", perc ? "map ≥ 50% on unburnt ground, now (no recorded comparison)" : ""),
@@ -239,4 +241,9 @@ async function tick() {
     for (const [sid, pts] of Object.entries(h)) trails.set(sid, pts.map((q) => toPx(q[1], q[2])));
   } catch (e) { /* trail starts now */ }
   setInterval(tick, 250); tick(); requestAnimationFrame(frame);
+  const metaText = JSON.stringify(META);          // a new demo flight (new metadata: length, scenario, labels) reloads the page
+  setInterval(async () => {
+    try { const m = await (await fetch("/api/demo", { cache: "no-store" })).json(); if (m && m.uavs && JSON.stringify(m) !== metaText) location.reload(); }
+    catch (e) { /* server restarting */ }
+  }, 5000);
 })();

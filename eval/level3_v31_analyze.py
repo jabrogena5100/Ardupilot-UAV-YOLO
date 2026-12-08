@@ -39,7 +39,7 @@ METRICS = [  # key, label, timed, higher_is_better
     ("fire_stale_s", "F2 age of the drones' picture of the fire (s)", False, False),
     ("map_fire_recall", "F3 share of the fire on the drones' map", False, True),
     ("map_false_squares", "F4 squares wrongly on the map as fire", False, False),
-    ("burning_ever_seen", "F5 burning squares ever seen while burning (share)", False, True),
+    ("burning_ever_seen", "F5 fire covered: share of squares that caught fire seen while burning", False, True),
     ("new_seen_120", "F6 new burning squares seen within 120 s (share)", False, True),
     ("first_true_det_s", "F7 first correct detection (s)", True, False),
     ("false_alarm_s", "F8 time on false alarms (UAV-s)", False, False),

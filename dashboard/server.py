@@ -47,6 +47,9 @@ STALE_AFTER_S = 10.0
 MAX_TRAIL = 4000          # positions kept per UAV for /api/trails (about 33 min at 2 Hz)
 
 
+_pose_fp = None            # camera footprint helper, imported on first use
+
+
 class Mirror:
     """Thread-safe local copy of what the bus has said so far."""
 
@@ -66,7 +69,33 @@ class Mirror:
         self.live: Dict[str, Any] = self._live0()
 
     def _live0(self) -> Dict[str, Any]:
-        return {"first_visit_t": None, "first_visit_sys": None, "first_visit_of": "ignition cell" if self.ignition else "burning cell"}
+        self._seen_burning: set = set()
+        return {"first_visit_t": None, "first_visit_sys": None, "first_visit_of": "ignition cell" if self.ignition else "burning cell",
+                "fire_seen": 0, "fire_total": 0}
+
+    def _fire_cover(self, m: Dict[str, Any]) -> None:
+        """Fire covered (display): squares that have caught fire so far that some UAV camera footprint held while they burned, the same
+        footprint as eval/level3_v3_analyze.py (F5 burning_ever_seen); burning = fire char '1', burnt = '2'."""
+        global _pose_fp
+        N, fire = int(m.get("N") or 0), str(m.get("fire") or "")
+        if not N or len(fire) < N * N or float(m.get("t") or 0) <= 0:
+            return
+        if _pose_fp is None:
+            try:
+                from eval.level3_v3_analyze import pose_footprint as _pf
+                _pose_fp = _pf
+            except Exception as e:  # fail soft: the tile shows a dash
+                print(f"[dash] fire coverage off: {e}")
+                _pose_fp = False
+        if _pose_fp:
+            for a in self.agents.values():
+                if a.get("lat") is None or a.get("lon") is None:
+                    continue
+                for c in _pose_fp(float(a["lat"]), float(a["lon"]), float(a.get("alt") or 120.0), float(a.get("hdg") or 0.0)):
+                    if fire[c[0] * N + c[1]] == "1":
+                        self._seen_burning.add((c[0], c[1]))
+        self.live["fire_seen"] = len(self._seen_burning)
+        self.live["fire_total"] = sum(1 for ch in fire[:N * N] if ch in "12")
 
     def _score(self, m: Dict[str, Any]) -> None:
         """First run-clock time a UAV's grid cell (fog's view) was an ignition cell (or burning). Reset when the clock goes back (new run)."""
@@ -77,6 +106,7 @@ class Mirror:
         if prev is not None and float(t) + 5 < float(prev):
             self.live = self._live0()
             self.trails = {}
+        self._fire_cover(m)
         if self.live["first_visit_t"] is not None or float(t) <= 0:
             return
         N, fire = int(m.get("N") or 0), str(m.get("fire") or "")

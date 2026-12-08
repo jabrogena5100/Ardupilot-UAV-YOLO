@@ -39,7 +39,7 @@ Owner decision 2026-12-08: the measures focus on watching the fire, not on area 
 - **F2** age of the picture of the fire: per burning square, seconds since last in view (since ignition if never), averaged (lower better);
 - **F3** share of the burning squares on the drones' shared map (p >= p_keep 0.25), averaged over ticks;
 - **F4** squares on the map at p >= 0.25 that have not started burning, averaged over ticks (lower better);
-- **F5** burning squares ever seen while burning (share); **F6** new burning squares seen within 120 s of igniting (v3 M2);
+- **F5 fire covered**: share of the squares that caught fire by 600 s that a camera held while they burned (shown live as "Fire covered"); **F6** new burning squares seen within 120 s of igniting (v3 M2);
 - **F7** first correct detection; **F8** UAV-seconds on false alarms (v3 M3).
 Descriptive only: area flown over (v3 "coverage"), squares tracked per UAV, track balance (seconds tracking the real fire, smaller UAV /
 larger UAV; 1 = equal), false detection records.
