@@ -55,7 +55,9 @@ Level 3 v3.1 additions (docs/experiments/level3_v31.md; both off by default, so 
   probe=True   the waypoint candidates also include PROBE cells: in-grid 8-neighbours of the fire not at p >= p_keep. v3 looked only at
                cells already believed hot, and from the stand-off point the camera sees one square, so spread never reached the map and
                a UAV could watch one square for the rest of the flight. A probe that shows smoke turns hot and joins the fire: the UAV
-               follows the spread. Probes dwell `track_probe_dwell_s`.
+               follows the spread. Probes dwell `track_probe_dwell_s`. With probe on, a waypoint is also done once it has been in
+               `track_looks` camera frames (own or peer) since it was chosen: the camera sees ~300 m wide, so the target is usually
+               in view before the UAV reaches its stand-off point; every square in a frame counts as looked at (oldest-first order).
   area=cells   candidates are restricted to these cells (the UAV's own half); tracking ends when the fire has no cell there.
 """
 
@@ -124,6 +126,8 @@ class PriorityPlanner:
         self.track_probe_dwell_s = 8.0
         self.track_area: Optional[Set[Cell]] = None
         self.track_cands: Set[Cell] = set()
+        self.track_looks = 2
+        self._wp_seen = 0
 
     # ---------------- V2 map mode ----------------
 
@@ -167,10 +171,12 @@ class PriorityPlanner:
         self.track_fire = self._grow([cell], hot)
         self.track_wp, self.track_wp_since = cell, None
         self.target = None
+        self._wp_seen = 0
         self.n_track_starts += 1
 
     def stop_track(self) -> None:
         self.track_fire, self.track_wp, self.track_wp_since = None, None, None
+        self._wp_seen = 0
         self.track_cands = set()
 
     def track_front(self, now: float) -> List[Cell]:
@@ -207,7 +213,9 @@ class PriorityPlanner:
         self.track_cands = set(front)
         wp = self.track_wp
         if self.track_probe or self.track_area is not None:
-            need_new = wp is None or wp not in self.track_cands
+            need_new = wp is None or wp not in self.track_cands or (self.track_probe and self._wp_seen >= self.track_looks)
+            if need_new and wp is not None and self._wp_seen >= self.track_looks:
+                self.track_last_look[wp] = self._now
         else:                                              # v3 rule, unchanged
             need_new = wp is None or wp not in self.track_fire
         dwell = self.track_dwell_s if (wp in self.track_fire or not self.track_probe) else self.track_probe_dwell_s
@@ -222,6 +230,7 @@ class PriorityPlanner:
                 dist = 0 if cur_cell is None else max(abs(c[0] - cur_cell[0]), abs(c[1] - cur_cell[1]))
                 return (self.track_last_look.get(c, -math.inf), dist)
             new = min(front, key=rank)
+            self._wp_seen = 0
             if new != wp:
                 self.track_wp, self.track_wp_since = new, None
             else:
@@ -242,7 +251,18 @@ class PriorityPlanner:
             return []
         hits = sorted({(int(i), int(j)) for i, j, conf in detections if float(conf) >= self.conf_threshold})
         self.map.update_frame(looked, hits, now)
+        self._track_saw(looked)
         return hits
+
+    def _track_saw(self, looked: Optional[Iterable[Cell]]) -> None:
+        """v3.1 (track_probe): squares in a camera frame count as looked at; the current waypoint counts its looks."""
+        if not (self.track_probe and self.tracking) or looked is None:
+            return
+        for c in looked:
+            c = (int(c[0]), int(c[1]))
+            self.track_last_look[c] = self._now
+            if c == self.track_wp:
+                self._wp_seen += 1
 
     def on_peer_frame(self, looked: Optional[Iterable[Cell]], hits: Iterable[Cell], now: float) -> None:
         """Map mode, shared map: apply a peer's frame (its footprint and its already-thresholded hits) exactly as our own."""
@@ -250,6 +270,7 @@ class PriorityPlanner:
             return
         self._now = max(self._now, float(now))
         self.map.update_frame(looked, [(int(i), int(j)) for i, j in hits], now)
+        self._track_saw(looked)
 
     def has_belief(self) -> bool:
         return bool(self.map.L) if self.map is not None else bool(self.evidence)

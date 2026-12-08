@@ -49,7 +49,18 @@ batch 2 ~8 h. A bug found in the pilot is fixed and listed in section 5 before t
 
 ## 5. Pilot outcome
 
-(pending)
+**Pilot 1** (calibration 3001, A0, 2026-12-08; first attempt cut off by a VM restart and re-flown; 760 s wall). Logs and metrics compute;
+probes are visited and the fire on the map grew (1 -> 6 squares while tracking), but two problems, fixed before any held-out flight:
+1. First correct detection only at 355 s although the fire starts next to take-off: the UAVs leave the centre before the run clock
+   starts and fly outward with the camera facing forward, so the start square stays behind them. Fix (every arm, patrol included):
+   hold over take-off until the run starts (the agent takes the arrival of fog's first FOG_STATE, sent only once the start gate opens,
+   as the start signal and never reads its contents), then turn 360 degrees in place over 24 s (`perception.start_scan_s`).
+2. The map's fire grew far slower than the real one (6 vs 37 squares at 600 s): each waypoint took 34-73 s because the UAV had to reach
+   an 8 m stand-off point and dwell. Fix: with probe on, a waypoint is done after 2 camera frames (own or the peer's) that contained it;
+   every square in a frame counts as looked at for the oldest-first order (arrival + dwell stays as a fallback).
+Drone 1 (west) did not track in pilot 1: 3001's fire runs almost entirely east (offline: 43 of 45 squares). Expected, not a bug.
+
+**Pilot 2** (same flight, after the fixes): (pending)
 
 ## Results
 

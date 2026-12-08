@@ -9,6 +9,8 @@ tau, s, f, arms, batches, agent seeds, the 8 held-out maps' fuel and wind):
      from both sides.
   3. The fire starts in the middle: the start square is drawn (fixed by seed) from the burnable cells of the centre 2 x 2 block
      (i, j in 4..5), which straddles the two halves; if none can burn, from the centre 4 x 4 block. Flight length T = 600 s.
+  4. (after the pilot) every arm holds over take-off until the run starts, then turns 360 degrees in place over 24 s; TRACK counts a
+     waypoint done after 2 camera looks at it (docs/experiments/level3_v31.md section 5).
 
     python3 eval/level3_v31.py scenarios                       # write / verify eval/level3_v31_scenarios.json
     python3 eval/level3_v31.py plan --split heldout --out local_data/level3_v31/final
@@ -32,6 +34,7 @@ from eval import level3_v3_scenarios as SC3  # noqa: E402
 from wildfire_sim import FUEL_NONE  # noqa: E402
 
 T_S = 600
+START_SCAN_S = 24.0   # hold until the run starts, then one 360-degree turn in place (frames every 4 s -> 6 looks, 60 degrees apart)
 SCEN_PATH = os.path.join(ROOT, "eval", "level3_v31_scenarios.json")
 TRACK31 = dict(V3.TRACK, track_probe=True, track_probe_dwell_s=8.0, track_own_half=True)
 N = SC3.N
@@ -61,6 +64,7 @@ def load_scenarios() -> dict:
 def make_config(base, arm, scen, fire, taus, params):
     cfg = V3.make_config(base, arm, scen, fire, taus, params)
     cfg["experiment_tag"] = f"v31-{arm}-{scen['seed']}"
+    cfg["perception"]["start_scan_s"] = START_SCAN_S          # every arm, patrol included
     pl = cfg["perception"].get("planner") or {}
     if pl.get("mode") == "map":
         pl.update(TRACK31)

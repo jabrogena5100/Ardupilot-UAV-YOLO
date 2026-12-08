@@ -235,6 +235,11 @@ class Agent:
         self._track_goal: Optional[Tuple[Tuple[int, int], float, float]] = None     # (cell, goal_n, goal_e)
         self._yaw_override: Optional[float] = None
         self._pmode = "P"
+        # v3.1 start (docs/experiments/level3_v31.md): hold position until the run starts, then turn 360 degrees in place over
+        # start_scan_s before the mission, so the camera looks all round the take-off area once. 0 = off (all earlier versions).
+        self.start_scan_s = float(pcfg.get("start_scan_s", 0.0))
+        self._run_start: Optional[float] = None
+        self._scan_yaw0: Optional[float] = None
         # Camera look direction = vehicle heading. Off by default (the vehicle then holds its takeoff yaw); the paired
         # Level 3 configs turn it on for EVERY arm, baseline included, so flight behaviour is identical across arms.
         self.yaw_to_track = bool((pcfg.get("camera") or {}).get("yaw_to_track", False))
@@ -470,7 +475,13 @@ class Agent:
                 continue
 
             if typ == schema.FOG_STATE:
-                continue  # for the dashboard, not for us
+                # for the dashboard, not for us; v3.1 start scan uses only the ARRIVAL of the first one (fog sends none before its
+                # start gate opens, i.e. before the run clock and the fire start), never its contents
+                if self._run_start is None:
+                    self._run_start = now
+                    if self.start_scan_s > 0:
+                        print(f"[{self.name}|sys{self.sysid}] RUN START: 360-degree scan for {self.start_scan_s:.0f} s", flush=True)
+                continue
 
             if m.get("sys") == mine.get("sys"):
                 continue  # our own echo
@@ -714,6 +725,18 @@ class Agent:
                     self.reset_mission_state()
                     ve = max(ve, 0.5)
             return vn, ve, self._alt_hold_vz(mine), tag
+
+        # --- 2b. v3.1 start scan: wait for the run start, then one slow turn in place ---
+        if self.start_scan_s > 0 and lat is not None and lon is not None:
+            if self._run_start is None:
+                self._pmode = "P"
+                return 0.0, 0.0, self._alt_hold_vz(mine), "HOLD:await-run-start"
+            el = now - self._run_start
+            if el < self.start_scan_s:
+                if self._scan_yaw0 is None:
+                    self._scan_yaw0 = math.radians(float(mine.get("hdg") or 0.0))
+                self._yaw_override = (self._scan_yaw0 + 2.0 * math.pi * el / self.start_scan_s) % (2.0 * math.pi)
+                return 0.0, 0.0, self._alt_hold_vz(mine), "SCAN"
 
         # --- 3. neighbour claims ---
         if self.params.comm_mode == "full":

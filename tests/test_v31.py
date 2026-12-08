@@ -46,6 +46,18 @@ class TestTrackProbe(unittest.TestCase):
         self.assertIn((3, 3), p.track_fire)
         self.assertIn((4, 4), p.track_cands)
 
+    def test_waypoint_done_after_two_looks(self):
+        p = planner(probe=True)
+        heat(p, [(2, 2)], 0.0)
+        p.start_track((2, 2), 0.0)
+        p.track_update((2, 2), 1.0, False)
+        p.on_frame([(2, 2), (3, 3)], [(2, 2, 0.9)], 2.0)
+        self.assertEqual(p.track_update((2, 2), 3.0, False), (2, 2))     # one look: stay
+        p.on_frame([(2, 2)], [(2, 2, 0.9)], 4.0)
+        nxt = p.track_update((2, 2), 5.0, False)                          # two looks: move on, not yet arrived
+        self.assertNotEqual(nxt, (2, 2))
+        self.assertNotEqual(nxt, (3, 3))                                  # (3,3) was just in view: older squares first
+
     def test_own_area(self):
         west = {(i, j) for i in range(5) for j in range(10)}
         p = planner(probe=True, area=west)
@@ -71,10 +83,12 @@ class TestHarnessV31(unittest.TestCase):
             pl = c["perception"]["planner"]
             self.assertEqual((pl["track_probe"], pl["track_own_half"], pl["dedup_scope"], pl["decay_mode"]),
                              (True, True, "half", "unconfirmed"))
+            self.assertEqual(c["perception"]["start_scan_s"], 24.0)
             for s in V.load_scenarios()["heldout"]:
                 i, j = s["ignitions"][0]
                 self.assertTrue(3 <= i <= 6 and 3 <= j <= 6)
             p = yaml.safe_load(open(os.path.join(d, "v31-patrol2-4001.yaml")))
+            self.assertEqual(p["perception"]["start_scan_s"], 24.0)
             self.assertEqual(p["fire_model"]["initial_ignitions"], c["fire_model"]["initial_ignitions"])
 
 
