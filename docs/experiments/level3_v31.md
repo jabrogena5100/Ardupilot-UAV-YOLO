@@ -89,6 +89,12 @@ approval flight (section 6) replaces it.
 One live A0 flight on calibration 3001 (the fire runs east behind a road, the case where one UAV sat idle), watched by the owner,
 analysed with the section 3 measures. The held-out queue starts only after the owner approves it.
 
+Result (2026-12-08, `local_data/demo_live/20261208-093737-live-v31-A0-3001`, 600 s): first correct detection 7 s; both UAVs tracked
+the real fire (UAV 1 491 s over 25 squares, UAV 2 544 s over 21; balance 0.90; pilot 2 on the same map, before the split: 0.00);
+F1 fire in view 0.21 (pilot 2 0.15); F2 picture age 35 s (53); F3 fire on the map 0.60 (0.48); F4 0 wrong squares; F5 0.53 (0.42);
+F6 0.56 (0.31); no false alarms; area flown over 0.44. Weak point: when embers took the fire from 8 to 31 squares between 300 and
+450 s, the map fell behind (17 of 45 squares at 600 s).
+
 ## Results
 
 (pending)
