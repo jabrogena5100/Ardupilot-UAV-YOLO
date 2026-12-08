@@ -80,12 +80,27 @@ def build_config_v3(model: str, scenario: int) -> dict:
     return cfg
 
 
-def recorded_v3(arm: str, scenario: int, path: str = V3_RECORDED_CSV) -> dict:
-    """As recorded(), for the v3 experiment (cap 900 s)."""
+def build_config_v31(model: str, scenario: int) -> dict:
+    from eval import level3_v3 as V3
+    from eval import level3_v31 as V31
+    sc = {s["seed"]: s for s in V31.load_scenarios()["heldout"]}
+    if scenario not in sc:
+        raise SystemExit(f"--v31 scenario must be one of the held-out scenarios {sorted(sc)}")
+    fire = json.load(open(V3.FIRE))
+    arm = MODELS[model]["arm"] or "patrol2"
+    cfg = V31.make_config(V31.base_config(fire), arm, sc[scenario], fire, V3.tau_table(), json.load(open(V3.MAP_PARAMS)))
+    cfg["experiment_tag"] = f"live-{cfg['experiment_tag']}"
+    return cfg
+
+
+V31_RECORDED_CSV = os.path.join(ROOT, "docs", "experiments", "level3_v31", "per_run.csv")
+
+
+def recorded_v3(arm: str, scenario: int, path: str = V3_RECORDED_CSV, cap: float = 900.0) -> dict:
+    """As recorded(), for the v3 / v3.1 experiments (cap = flight length)."""
     from eval.level3_v3_analyze import FAMILY
     fam = FAMILY[arm]
     rows = [r for r in csv.DictReader(open(path)) if r["family"] == fam and int(r["scenario"]) == scenario] if os.path.exists(path) else []
-    cap = 900.0
 
     def mean(k, capped=False):
         v = [cap if (capped and r.get(k) in (None, "", "nan")) else float(r[k]) for r in rows if capped or r.get(k) not in (None, "", "nan")]
@@ -133,7 +148,7 @@ def recorded(arm: str, scenario: int, path: str = RECORDED_CSV) -> dict:
             "visited_frac": mean("visited_frac"), "det_false": mean("det_false") if det else None, "source": os.path.relpath(path, ROOT)}
 
 
-def build_meta(cfg: dict, model: str, dedup: str, scenario: int, v3: bool = False) -> dict:
+def build_meta(cfg: dict, model: str, dedup: str, scenario: int, v3: bool = False, v31: bool = False) -> dict:
     N = int(cfg["grid"]["cells"])
     uavs = []
     for k, ag in enumerate(cfg["agents"]):
@@ -149,7 +164,8 @@ def build_meta(cfg: dict, model: str, dedup: str, scenario: int, v3: bool = Fals
             "weights": os.path.basename(perc.get("weights", "")) if model != "patrol" else None,
             "conf_threshold": perc.get("conf_threshold") if model != "patrol" else None,
             "ignition": cfg["fire_model"].get("initial_ignitions"),
-            "recorded": recorded_v3(arm, scenario) if v3 else recorded(arm, scenario), "truth": TRUTH, "version": "v3" if v3 else "v2"}
+            "recorded": (recorded_v3(arm, scenario, V31_RECORDED_CSV, 600.0) if v31 else recorded_v3(arm, scenario)) if v3
+            else recorded(arm, scenario), "truth": TRUTH, "version": "v3" if v3 else "v2"}
 
 
 def default_python() -> str:
@@ -169,12 +185,16 @@ def main() -> int:
     ap.add_argument("--out", default="")
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--v3", action="store_true", help="fly a Level 3 v3 flight (TRACK, wind/fuel fire, random start, 900 s); scenario 4001 by default")
+    ap.add_argument("--v31", action="store_true", help="fly a Level 3 v3.1 flight (fire starts in the middle, TRACK follows the spread, "
+                    "each UAV works its own half, 600 s); scenario 4001 by default")
     a = ap.parse_args()
+    if a.v31:
+        a.v3 = True
     if a.model == "C" and not a.v3:
         raise SystemExit("--model C is only available with --v3")
     if a.v3 and a.scenario == 2001:
         a.scenario = 4001
-    cfg = build_config_v3(a.model, a.scenario) if a.v3 else build_config(a.model, a.dedup, a.scenario)
+    cfg = (build_config_v31 if a.v31 else build_config_v3)(a.model, a.scenario) if a.v3 else build_config(a.model, a.dedup, a.scenario)
     problems = RF.preflight([], a.python)
     w = cfg["perception"].get("weights")
     if a.model != "patrol" and w and not os.path.exists(w if os.path.isabs(w) else os.path.join(ROOT, w)):
@@ -196,7 +216,7 @@ def main() -> int:
     cfg_path = os.path.join(out, cfg["experiment_tag"] + ".yaml")
     yaml.safe_dump(cfg, open(cfg_path, "w"), sort_keys=False)
     meta_path = os.path.join(out, "demo_meta.json")
-    json.dump(build_meta(cfg, a.model, a.dedup, a.scenario, a.v3), open(meta_path, "w"), indent=1)
+    json.dump(build_meta(cfg, a.model, a.dedup, a.scenario, a.v3, a.v31), open(meta_path, "w"), indent=1)
 
     url = f"http://{'localhost' if a.host in ('127.0.0.1', '0.0.0.0') else a.host}:{a.port}/live.html"
     dash = subprocess.Popen([sys.executable, os.path.join(ROOT, "dashboard", "server.py"), "--host", a.host, "--port", str(a.port),

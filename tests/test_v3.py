@@ -221,7 +221,7 @@ class TestHarnessV3(unittest.TestCase):
             self.assertTrue(c["fog_tracker"]["log_pose"])
             b = yaml.safe_load(open(os.path.join(d, "v3-B2s1-4001.yaml")))
             pl = b["perception"]["planner"]
-            self.assertEqual((pl["decay_mode"], pl["track"], pl["dedup_scope"], pl["share"]), ("none", True, "fire", "obs"))
+            self.assertEqual((pl["decay_mode"], pl["track"], pl["dedup_scope"], pl["share"]), ("unconfirmed", True, "fire", "obs"))  # pilot trigger fired (level3_v3.md section 10)
             self.assertEqual(b["fire_model"]["initial_ignitions"], [[1, 2]])
             self.assertEqual(b["perception"]["conf_threshold"], 0.01)
             r = yaml.safe_load(open(os.path.join(d, "v3-R10s1-4001.yaml")))

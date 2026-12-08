@@ -1,0 +1,506 @@
+{
+ "calibration": [
+  {
+   "seed": 3001,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3001,
+   "flying": true,
+   "wind_dir_deg": 116.5,
+   "fuel": "1111112222111222222222222202220000000000222222222222222222221112222222121122222222211222222222222222",
+   "road": {
+    "axis": "north-south",
+    "i": 3
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     9,
+     6
+    ]
+   ]
+  },
+  {
+   "seed": 3002,
+   "split": "calibration",
+   "texture_slot": 1,
+   "fire_seed": 3002,
+   "flying": true,
+   "wind_dir_deg": 124.4,
+   "fuel": "1222211111122222112211222222221122222222000000000022222200222222222222222222222222222222222222222222",
+   "road": {
+    "axis": "north-south",
+    "i": 4
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     8,
+     2
+    ]
+   ]
+  },
+  {
+   "seed": 3003,
+   "split": "calibration",
+   "texture_slot": 0,
+   "fire_seed": 3003,
+   "flying": true,
+   "wind_dir_deg": 358.5,
+   "fuel": "2222222222222222222222222222222222222222222222221122222222112222222211200022111100000000002222211111",
+   "road": {
+    "axis": "north-south",
+    "i": 8
+   },
+   "ignitions": [
+    [
+     4,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     5,
+     0
+    ]
+   ]
+  },
+  {
+   "seed": 3004,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3004,
+   "flying": true,
+   "wind_dir_deg": 89.8,
+   "fuel": "2111222222221122222222222222222220222111222022222100000000002222222222222222222222222222222222222222",
+   "road": {
+    "axis": "north-south",
+    "i": 5
+   },
+   "ignitions": [
+    [
+     4,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     0,
+     8
+    ]
+   ]
+  },
+  {
+   "seed": 3007,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3007,
+   "flying": false,
+   "wind_dir_deg": 225.9,
+   "fuel": "2222222211222222222122222222112222222211222222221122222222100000000000222212222022221222222222112222",
+   "road": {
+    "axis": "north-south",
+    "i": 6
+   },
+   "ignitions": [
+    [
+     5,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     3,
+     9
+    ]
+   ]
+  },
+  {
+   "seed": 3011,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3011,
+   "flying": false,
+   "wind_dir_deg": 172.8,
+   "fuel": "0002222222202222222222222222222222122222222211222222111112222211221222000000000022222222222222222222",
+   "road": {
+    "axis": "north-south",
+    "i": 7
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     3,
+     2
+    ]
+   ]
+  },
+  {
+   "seed": 3012,
+   "split": "calibration",
+   "texture_slot": 0,
+   "fire_seed": 3012,
+   "flying": false,
+   "wind_dir_deg": 281.9,
+   "fuel": "2222222222221222222222111200221112222002211222220200000000002222222222222222222211112222221121222222",
+   "road": {
+    "axis": "north-south",
+    "i": 5
+   },
+   "ignitions": [
+    [
+     4,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     4,
+     2
+    ]
+   ]
+  },
+  {
+   "seed": 3014,
+   "split": "calibration",
+   "texture_slot": 0,
+   "fire_seed": 3014,
+   "flying": false,
+   "wind_dir_deg": 65.2,
+   "fuel": "2112222222221122222200000000002222202222222222222222222222222222222222221122222221112222221112222222",
+   "road": {
+    "axis": "north-south",
+    "i": 2
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     7,
+     8
+    ]
+   ]
+  },
+  {
+   "seed": 3016,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3016,
+   "flying": false,
+   "wind_dir_deg": 156.1,
+   "fuel": "2202222111220221111122022222122202222222220222222222022222222201122222220111100022022111002202222222",
+   "road": {
+    "axis": "east-west",
+    "j": 2
+   },
+   "ignitions": [
+    [
+     4,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     9,
+     9
+    ]
+   ]
+  },
+  {
+   "seed": 3018,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3018,
+   "flying": false,
+   "wind_dir_deg": 323.3,
+   "fuel": "2222022222222202222222200222222200022222222202222222220222122222021112222202111222220112122222021222",
+   "road": {
+    "axis": "east-west",
+    "j": 4
+   },
+   "ignitions": [
+    [
+     4,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     2,
+     1
+    ]
+   ]
+  },
+  {
+   "seed": 3020,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3020,
+   "flying": false,
+   "wind_dir_deg": 253.2,
+   "fuel": "2220222222222022222222202222222220222222222022222200202222220000222122111022211111102221112110221112",
+   "road": {
+    "axis": "east-west",
+    "j": 3
+   },
+   "ignitions": [
+    [
+     4,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     5,
+     7
+    ]
+   ]
+  },
+  {
+   "seed": 3021,
+   "split": "calibration",
+   "texture_slot": 2,
+   "fire_seed": 3021,
+   "flying": false,
+   "wind_dir_deg": 89.8,
+   "fuel": "2222222221222222122122222211112222222222000000000011112222221112222222201222222220222222222022222222",
+   "road": {
+    "axis": "north-south",
+    "i": 4
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     2,
+     8
+    ]
+   ]
+  }
+ ],
+ "heldout": [
+  {
+   "seed": 4001,
+   "split": "heldout",
+   "texture_slot": 3,
+   "fire_seed": 4001,
+   "flying": true,
+   "wind_dir_deg": 317.2,
+   "fuel": "2222222222222222111122222211112222222222000000000022222220222222222222222222222222221112222222211222",
+   "road": {
+    "axis": "north-south",
+    "i": 4
+   },
+   "ignitions": [
+    [
+     5,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     1,
+     2
+    ]
+   ]
+  },
+  {
+   "seed": 4002,
+   "split": "heldout",
+   "texture_slot": 3,
+   "fire_seed": 4002,
+   "flying": true,
+   "wind_dir_deg": 109.0,
+   "fuel": "2202222211200222221220022222122202222222220222222222022221112202222221220222222122022222212202222222",
+   "road": {
+    "axis": "east-west",
+    "j": 2
+   },
+   "ignitions": [
+    [
+     4,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     0,
+     5
+    ]
+   ]
+  },
+  {
+   "seed": 4003,
+   "split": "heldout",
+   "texture_slot": 3,
+   "fire_seed": 4003,
+   "flying": true,
+   "wind_dir_deg": 152.4,
+   "fuel": "1102222211110222221111022222111102222221120222202212022000222202222022220222222222022222222202222222",
+   "road": {
+    "axis": "east-west",
+    "j": 2
+   },
+   "ignitions": [
+    [
+     4,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     0,
+     4
+    ]
+   ]
+  },
+  {
+   "seed": 4009,
+   "split": "heldout",
+   "texture_slot": 5,
+   "fire_seed": 4009,
+   "flying": true,
+   "wind_dir_deg": 281.2,
+   "fuel": "0222222222002222222211222222221122222222112222222221222222222222222222000000000021111222221111122222",
+   "road": {
+    "axis": "north-south",
+    "i": 7
+   },
+   "ignitions": [
+    [
+     5,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     5,
+     7
+    ]
+   ]
+  },
+  {
+   "seed": 4015,
+   "split": "heldout",
+   "texture_slot": 4,
+   "fire_seed": 4015,
+   "flying": true,
+   "wind_dir_deg": 180.0,
+   "fuel": "2220222222222022222222202222222220222222222022222222202200022220222222111021122221101122222110111222",
+   "road": {
+    "axis": "east-west",
+    "j": 3
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     4,
+     0
+    ]
+   ]
+  },
+  {
+   "seed": 4018,
+   "split": "heldout",
+   "texture_slot": 5,
+   "fire_seed": 4018,
+   "flying": true,
+   "wind_dir_deg": 119.7,
+   "fuel": "1122022222122202222212220222220222022222022202222202220222220022022222221102222211110222221111022222",
+   "road": {
+    "axis": "east-west",
+    "j": 4
+   },
+   "ignitions": [
+    [
+     4,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     1,
+     6
+    ]
+   ]
+  },
+  {
+   "seed": 4020,
+   "split": "heldout",
+   "texture_slot": 4,
+   "fire_seed": 4020,
+   "flying": true,
+   "wind_dir_deg": 5.3,
+   "fuel": "2222222222222222222222222222220002222222000000000022222222222222122222222211112222222211122222211111",
+   "road": {
+    "axis": "north-south",
+    "i": 4
+   },
+   "ignitions": [
+    [
+     5,
+     5
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     0,
+     6
+    ]
+   ]
+  },
+  {
+   "seed": 4023,
+   "split": "heldout",
+   "texture_slot": 5,
+   "fire_seed": 4023,
+   "flying": true,
+   "wind_dir_deg": 265.0,
+   "fuel": "2202222222210222220011022222201102222220210222222222022222222201122222220211122222022122222202222222",
+   "road": {
+    "axis": "east-west",
+    "j": 2
+   },
+   "ignitions": [
+    [
+     5,
+     4
+    ]
+   ],
+   "v3_ignitions": [
+    [
+     6,
+     9
+    ]
+   ]
+  }
+ ]
+}

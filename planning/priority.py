@@ -50,6 +50,13 @@ The fire = cells at p >= p_keep linked within `track_link` (Chebyshev), carried 
 a FRONT cell (a fire cell with an in-grid 8-neighbour at p < p_keep; all fire cells if none), least recently looked at first, ties to the
 nearest; the UAV dwells `track_dwell_s` there (the caller decides when it has arrived, at its stand-off point), then moves on. Tracking
 ends when no cell of the fire is at p >= p_keep. Without enable_track() nothing here changes (V2 configs reproduce).
+
+Level 3 v3.1 additions (docs/experiments/level3_v31.md; both off by default, so v3 configs reproduce):
+  probe=True   the waypoint candidates also include PROBE cells: in-grid 8-neighbours of the fire not at p >= p_keep. v3 looked only at
+               cells already believed hot, and from the stand-off point the camera sees one square, so spread never reached the map and
+               a UAV could watch one square for the rest of the flight. A probe that shows smoke turns hot and joins the fire: the UAV
+               follows the spread. Probes dwell `track_probe_dwell_s`.
+  area=cells   candidates are restricted to these cells (the UAV's own half); tracking ends when the fire has no cell there.
 """
 
 from __future__ import annotations
@@ -113,6 +120,10 @@ class PriorityPlanner:
         self.track_wp_since: Optional[float] = None
         self.track_last_look: Dict[Cell, float] = {}
         self.n_track_starts = 0
+        self.track_probe = False
+        self.track_probe_dwell_s = 8.0
+        self.track_area: Optional[Set[Cell]] = None
+        self.track_cands: Set[Cell] = set()
 
     # ---------------- V2 map mode ----------------
 
@@ -123,10 +134,13 @@ class PriorityPlanner:
 
     # ---------------- v3 TRACK ----------------
 
-    def enable_track(self, link: int = 2, dwell_s: float = 16.0) -> None:
+    def enable_track(self, link: int = 2, dwell_s: float = 16.0, probe: bool = False, probe_dwell_s: float = 8.0,
+                     area: Optional[Iterable[Cell]] = None) -> None:
         if self.map is None:
             raise ValueError("TRACK needs map mode")
         self.track_enabled, self.track_link, self.track_dwell_s = True, int(link), float(dwell_s)
+        self.track_probe, self.track_probe_dwell_s = bool(probe), float(probe_dwell_s)
+        self.track_area = None if area is None else {(int(i), int(j)) for i, j in area}
 
     @property
     def tracking(self) -> bool:
@@ -157,6 +171,7 @@ class PriorityPlanner:
 
     def stop_track(self) -> None:
         self.track_fire, self.track_wp, self.track_wp_since = None, None, None
+        self.track_cands = set()
 
     def track_front(self, now: float) -> List[Cell]:
         """Front cells of the tracked fire (see module doc). Updates the carried-forward group."""
@@ -173,22 +188,33 @@ class PriorityPlanner:
         front = [c for c in group
                  if any(0 <= c[0] + di < n and 0 <= c[1] + dj < n and (c[0] + di, c[1] + dj) not in hot
                         for di in (-1, 0, 1) for dj in (-1, 0, 1) if (di, dj) != (0, 0))]
-        return sorted(front or group)
+        cands = set(front or group)
+        if self.track_probe:
+            cands |= {(c[0] + di, c[1] + dj) for c in group for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                      if 0 <= c[0] + di < n and 0 <= c[1] + dj < n and (c[0] + di, c[1] + dj) not in hot}
+        if self.track_area is not None:
+            cands &= self.track_area
+        return sorted(cands)
 
     def track_update(self, cur_cell: Optional[Cell], now: float, at_waypoint: bool) -> Optional[Cell]:
         """One TRACK step. `at_waypoint`: the UAV is at its stand-off point for the current waypoint. Returns the waypoint cell, or
         None when tracking has ended (no cell of the fire at p >= p_keep)."""
         self._now = max(self._now, float(now))
         front = self.track_front(self._now)
-        if self.track_fire is None:
+        if self.track_fire is None or not front:          # fire gone, or (with an area) none of it left in this UAV's area
             self.stop_track()
             return None
+        self.track_cands = set(front)
         wp = self.track_wp
-        need_new = wp is None or wp not in self.track_fire
+        if self.track_probe or self.track_area is not None:
+            need_new = wp is None or wp not in self.track_cands
+        else:                                              # v3 rule, unchanged
+            need_new = wp is None or wp not in self.track_fire
+        dwell = self.track_dwell_s if (wp in self.track_fire or not self.track_probe) else self.track_probe_dwell_s
         if not need_new and at_waypoint:
             if self.track_wp_since is None:
                 self.track_wp_since = self._now
-            elif self._now - self.track_wp_since >= self.track_dwell_s:
+            elif self._now - self.track_wp_since >= dwell:
                 self.track_last_look[wp] = self._now
                 need_new = True
         if need_new:

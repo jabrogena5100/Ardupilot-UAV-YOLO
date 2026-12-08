@@ -191,9 +191,14 @@ class Agent:
                   f"decay={pmap.decay_mode} p_go={self.planner.p_go} -> {pmap.hits_to_go(self.planner.p_go)} hit(s) from prior to investigate",
                   flush=True)
             if plcfg.get("track"):
-                self.planner.enable_track(link=int(plcfg.get("track_link", 2)), dwell_s=float(plcfg.get("track_dwell_s", 16.0)))
+                own = bool(plcfg.get("track_own_half", False)) and self._allowed is not None
+                self.planner.enable_track(link=int(plcfg.get("track_link", 2)), dwell_s=float(plcfg.get("track_dwell_s", 16.0)),
+                                          probe=bool(plcfg.get("track_probe", False)),
+                                          probe_dwell_s=float(plcfg.get("track_probe_dwell_s", 8.0)),
+                                          area=self._allowed if own else None)
                 print(f"[agent] planner: TRACK on (standoff {plcfg.get('track_standoff_m', 70.0)} m, dwell {self.planner.track_dwell_s} s, "
-                      f"link {self.planner.track_link})", flush=True)
+                      f"link {self.planner.track_link}, probe {self.planner.track_probe} {self.planner.track_probe_dwell_s} s, "
+                      f"own half {own})", flush=True)
         elif plcfg.get("mode") not in (None, "reactive"):
             raise SystemExit(f"perception.planner.mode must be 'reactive' or 'map', got {plcfg.get('mode')!r}")
         # V2 multi-UAV evidence sharing (map mode only):
@@ -209,9 +214,14 @@ class Agent:
         #   "cell" (default, Level 3 multi): skip only the exact cell a closer peer is diverting to
         #   "fire": skip the whole fire a closer peer is diverting to = the group of cells at p >= p_keep in this UAV's map, linked
         #           within dedup_link_cells (2), grown from the peer's announced cell; the peer keeps the fire while it announces any cell in it, plus dedup_hold_s
+        #   "half" (v3.1): each UAV investigates (and, with track_own_half, tracks) only cells of its own partition, so a fire that
+        #           spans both halves is worked from both sides (docs/experiments/level3_v31.md)
         self.dedup_scope = str(plcfg.get("dedup_scope", "cell"))
-        if self.dedup_scope not in ("cell", "fire"):
-            raise SystemExit(f"perception.planner.dedup_scope must be cell|fire, got {self.dedup_scope!r}")
+        if self.dedup_scope not in ("cell", "fire", "half"):
+            raise SystemExit(f"perception.planner.dedup_scope must be cell|fire|half, got {self.dedup_scope!r}")
+        if self.dedup_scope == "half" and self._allowed is None:
+            raise SystemExit("perception.planner.dedup_scope 'half' needs a partition")
+        self._outside = ({(i, j) for i in range(self.N) for j in range(self.N)} - set(self._allowed)) if self._allowed is not None else set()
         self.dedup_hold_s = float(plcfg.get("dedup_hold_s", pcfg.get("investigate_cooldown_s", 0.0)))
         self.dedup_link_cells = int(plcfg.get("dedup_link_cells", 2))   # hot cells this close (Chebyshev) belong to one fire
         self.peer_fire: Dict[int, Tuple[Tuple[int, int], float]] = {}   # sys -> (last announced cell of a fire it owns, t)
@@ -738,7 +748,10 @@ class Agent:
             ci, cj = self.grid.pos_to_cell(lat, lon)
             avoid_inv = set(self.bitmap.merged_avoid)
             if self.dedup_investigate:
-                avoid_inv |= (self._peer_fires(lat, lon, now) if self.dedup_scope == "fire" else self._peer_investigating(lat, lon, now))
+                if self.dedup_scope == "half":
+                    avoid_inv |= self._outside
+                else:
+                    avoid_inv |= (self._peer_fires(lat, lon, now) if self.dedup_scope == "fire" else self._peer_investigating(lat, lon, now))
             hot = self.planner.choose((ci, cj), avoid=avoid_inv)
             self._inv_target = hot
             if hot is not None:
