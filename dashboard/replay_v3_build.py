@@ -35,7 +35,7 @@ def one(d, pat):
 
 
 def build(d):
-    tag = os.path.basename(os.path.normpath(d))
+    tag = dict(l.strip().split("=", 1) for l in open(one(d, "experiment_end_*.txt")) if "=" in l).get("tag") or os.path.basename(os.path.normpath(d))
     cfg = yaml.safe_load(open(one(d, "*.yaml")))
     world = json.load(open(one(d, "fire_world_*.json")))
     end = dict(l.strip().split("=", 1) for l in open(one(d, "experiment_end_*.txt")) if "=" in l)
@@ -60,9 +60,10 @@ def build(d):
     belief = sorted([[float(t), int(s), v] for (s, t), v in bel.items()])
     dets = [[round(float(r["t"]), 1), int(r["sys"]), int(r["i"]), int(r["j"]), int(r["correct"])]
             for r in csv.DictReader(open(one(d, "detections_*.csv"))) if 0 <= float(r["t"]) <= T]
-    arm = tag.split("-")[1]
+    parts = tag.replace("live-", "").split("-")         # v3-A0-4009, v31-A0-4001, live-v31-A0-3001
+    arm = parts[1]
     fam = next((f for f in ("patrol2", "C100", "C10", "R10", "A", "B") if arm.startswith(f)), arm)
-    return {"tag": tag, "arm": arm, "arm_label": ARM.get(fam, arm), "scenario": tag.split("-")[-1], "T": T, "N": N,
+    return {"tag": tag, "arm": arm, "arm_label": ARM.get(fam, arm), "scenario": parts[-1], "map_kind": "practice map" if parts[-1].startswith("3") else "test map", "T": T, "N": N,
             "miles": cfg["grid"]["miles"], "origin": cfg["origin"], "fuel": world["fuel"], "wind_deg": world.get("wind_dir_deg"),
             "poses": poses, "fire": fire, "belief": belief, "dets": dets,
             "end": {k: end.get(k) for k in ("first_detection_t", "det_true", "det_false", "visited_frac")}}
@@ -104,7 +105,7 @@ const cv = document.getElementById("cv"), g = cv.getContext("2d"), N = D.N, S = 
 const side = D.miles * 1609.344, R = 6378137, d2r = Math.PI / 180;
 const COL = {1: "#4fc3f7", 2: "#f06292"}, MODE = {P: "searching", I: "going to check a square", T: "staying on the fire"};
 const el = (id) => document.getElementById(id);
-el("sub").textContent = `${D.arm_label} · test map ${D.scenario} · ${Math.round(D.T / 60)}-minute flight`;
+el("sub").textContent = `${D.arm_label} · ${D.map_kind || "test map"} ${D.scenario} · ${Math.round(D.T / 60)}-minute flight`;
 el("seek").max = D.T;
 function px(lat, lon) { const n = (lat - D.origin.lat) * d2r * R, e = (lon - D.origin.lon) * d2r * R * Math.cos(D.origin.lat * d2r);
   return [((e + side / 2) / side) * cv.width, cv.height - ((n + side / 2) / side) * cv.height]; }
