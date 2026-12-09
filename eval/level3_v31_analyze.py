@@ -163,7 +163,7 @@ def main():
                 if c is None:
                     continue
                 out["contrasts"].setdefault(q, []).append(dict(c, metric=key, a=x, b=y))
-                rows_q.append(f"| {labels[key]} | {x} - {y} | {c['mean']:+.3g} | {c['neg']}/{c['pos']} (ties {c['ties']}) of {c['n']} | "
+                rows_q.append(f"| {labels[key]} | {x} - {y} | {c['mean_diff']:+.3g} | {c['neg']}/{c['pos']} (ties {c['ties']}) of {c['n_scen']} | "
                               f"{c['reading']} |")
         if rows_q:
             lines += ["", f"## Question {q}", "", "| metric | contrast | mean diff | scenarios -/+ | reading |", "|---|---|---|---|---|"] + rows_q
