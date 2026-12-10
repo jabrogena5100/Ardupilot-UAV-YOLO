@@ -40,8 +40,9 @@ Details and rules: `docs/experiments/level3_v3.md`. Figures: `docs/experiments/l
 ## The drone behaviour: staying on the fire
 
 - Before, a drone that reached a fire square marked it "checked" and flew on. Now, once its map says a square is probably
-  fire (50% or more) and it has arrived, it **stays**: it moves around the fire's edge squares, newest first, so it follows
-  the spreading front.
+  fire (50% or more) and it has arrived, it **stays**: it moves between the squares the map already calls fire. (Found later by watching: it rarely looked at the squares
+  just catching fire, so in about a third of tracking flights it stayed on one square while the fire spread. Version 3.1 fixes
+  this by also checking the squares around the fire; see `docs/experiments/level3_v31.md`.)
 - The camera looks forward and down, so the drone holds back about 70 m from the square and turns to face it, instead of
   hovering on top (where it would see nothing).
 - It leaves only when its looks show no more smoke anywhere in that fire (burned out, or a false alarm).

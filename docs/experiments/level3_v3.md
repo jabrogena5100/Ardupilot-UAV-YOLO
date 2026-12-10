@@ -222,3 +222,11 @@ correct detection is about equal (+69 s for C10, under the 70 s noise line). M2 
 **Limits.** 8 scenarios; seeds within a scenario are not independent. One fire (4020) never spreads. Plume images do not follow the
 fire's wind and the fuel map is not drawn in the camera images (section 3). TRACK and the map rule were fixed before the held-out run
 and not tuned; the B / R10 lock-on is a result of this rule set, not of the detector alone.
+
+## Limitation found after the run (appended 2026-12-08; the pre-registration and results above are unchanged)
+
+"New squares at the front are therefore visited first" (section 4) held only for squares already on the map. TRACK chose among squares
+the map already believed hot; from the 70 m stand-off the footprint holds about one square, so neighbours that caught fire were rarely
+looked at and the spread seldom reached the map. In 38 of 103 tracking flights a UAV kept one TRACK target for >= 300 s (34 watched a
+single square all flight). The model comparisons stand (every arm flew the same rule); claims about following the spread do not.
+Fixed in v3.1 (`level3_v31.md`); v3 re-measured with the fire-focused measures in `level3_v3_fire/` (post hoc).

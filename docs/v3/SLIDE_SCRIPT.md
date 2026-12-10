@@ -1,9 +1,9 @@
-# Speaker script, deck "Wildfire UAV monitoring — Version 2" (V2 + V3), 20 slides
+# Speaker script, deck "Wildfire UAV monitoring — Version 2" (V2, V3, V3.1), 22 slides
 
 Each section's text is also the slide's speaker notes in the deck. About 18-22 minutes at a calm pace; the times are rough
 guides. Lines in [brackets] are stage directions, not spoken. "If asked" lines are for questions, not the talk.
 Numbers come from `docs/experiments/` (V2: `level3_v2.md`, `v2_data_efficiency.md`, `level3_multi.md`, `level3_multi_fire.md`,
-`level3_v2c.md`; V3: `level3_v3.md`).
+`level3_v2c.md`; V3: `level3_v3.md`; V3.1: `level3_v31.md`).
 
 ## 1 · `cover` · Title (30 s)
 
@@ -46,8 +46,7 @@ So we changed the coordination rule. Before, "the closer drone goes" was decided
 
 ## 10 · `live-demo` · Live flight (90 s)
 
-[Start `python3 demo_live.py` about 3 minutes before this slide; it needs 2 minutes to boot. Switch to localhost:8080/live.html.] This is not a recording. Two simulated drones are flying now, and the detector reads every camera frame on this laptop. The heatmap is the drones' map; the flickering outline is the real fire, which the drones cannot see; green rings are correct detections, red ones wrong. Under each score is the average of our recorded flights with the same setup and fire. In our test run on 4 December: first correct detection 44 seconds against a recorded 43, over the starting square at 51 against 52. Single flights vary by about a minute, so read nothing into one flight.
-[If the laptop struggles, fall back to the replay page. Never start the live demo while an experiment queue is running.]
+[Start `python3 demo_live.py --v31 --scenario 4009` about 3 minutes before this slide; it needs 2 minutes to boot. Open localhost:8080/live.html. Never while an experiment queue is running. Fallback: the replay files.] This is not a recording. Two simulated drones are flying now, and the detector reads every camera frame on this laptop. The coloured squares are the drones' map; the orange outline is the real fire, which the drones cannot see. Watch both drones turn to face the centre, find the fire within seconds, and then each work its own half of it, stepping to new squares as it spreads. The Fire covered tile counts the squares that caught fire that a camera has seen while burning, next to the recorded average for this map. In the approval flight on 8 December: first detection 7 seconds, balance 0.90 between the drones, fire covered 53 percent. One flight varies; read nothing into it.
 
 ## 11 · `mixed-flight` · Mixed-trained detectors in flight (60 s)
 
@@ -68,25 +67,34 @@ If asked: one test fire, 4020, never spreads. We kept it: swapping test maps aft
 
 ## 15 · `v3-track` · Staying on the fire (60 s)
 
-Staying on the fire needed one design trick. The camera looks forward and down, so directly overhead it sees nothing. The drone therefore holds back 70 metres and turns to face the square. It moves between the edge squares of the fire, the one it looked at longest ago first, so it follows the front. And it leaves only when its looks lower the belief: the fire burned out, or it was a false alarm. With two drones, the fire belongs to one; the other keeps searching. The practice flight gave us a warning: Model B kept "seeing" smoke on the same empty squares and stayed there. Our pre-written trigger fired, so the back-up map rule was switched on for every model: squares hit three or more times never fade, single hits still do. We did not tune TRACK.
+Staying on the fire needed one design trick. The camera looks forward and down, so directly overhead it sees nothing; the drone holds back 70 metres and faces the square. It leaves only when its looks lower the belief. With two drones, the fire belongs to one; the other keeps searching. But watching the flights showed a flaw I have to be upfront about: the drone only moved between squares the map already believed were burning. From 70 metres the camera holds about one square, so the neighbours catching fire never reached the map, and the drone stayed put. In 38 of 103 tracking flights a drone stayed on one square for five minutes or more. The V3 results that follow are as recorded, with this limitation; the fix is Version 3.1, two slides on. Also from the practice flight: Model B kept seeing smoke on empty squares, so the pre-written back-up map rule was switched on for every model.
 
 ## 16 · `v3-result` · V3 result (75 s)
 
-Results: 120 flights, 8 test maps with random start squares, 15 minutes each. First row: once A or C100 detects the fire, the fire is in camera view about 90 percent of the time; for B, 43 percent. Second row: B spends almost 600 drone-seconds, a third of the flight, sitting on false alarms; A and C100 about 10. Both hold in every test map. Detection time is the same for all three, about 7 minutes. And the patrol still covers the most ground: a drone watching a fire has stopped searching. So the answer to "does the training domain carry into flight" is now sharper: it is not about who finds the fire first, it is about whether the detector is clean enough for the drone to stay on the right fire.
+These are the V3 results as recorded, with the TRACK limitation from the last slide. Results: 120 flights, 8 test maps with random start squares, 15 minutes each. First row: once A or C100 detects the fire, the fire is in camera view about 90 percent of the time; for B, 43 percent. Second row: B spends almost 600 drone-seconds, a third of the flight, sitting on false alarms; A and C100 about 10. Both hold in every test map. Detection time is the same for all three, about 7 minutes. And the patrol still covers the most ground: a drone watching a fire has stopped searching. So the answer to "does the training domain carry into flight" is now sharper: it is not about who finds the fire first, it is about whether the detector is clean enough for the drone to stay on the right fire.
 If asked: A and C100 do not differ on any measure. No model beats the patrol at seeing newly burning squares within 2 minutes. Each model misses the fire in 3-4 of 24 flights.
 
 ## 17 · `v3-c10` · Synthetic data in flight, V3 (45 s)
 
 And the scarce-data question in flight. Both detectors saw only 2 real clips; C10 also saw our synthetic images. Without them, R10 behaves like Model B: 636 drone-seconds on false alarms, and the fire in view only 31 percent of the time after detection. With synthetic images: 114 seconds, and 84 percent. False alarms are lower in all 8 test maps, fire in view higher in 6 of 7. First detection is about the same; the 69-second gap is under our noise line. Same caveat as before: the simulator draws frames with the synthetic generator, so this is home ground, and FireMan showed a smaller benefit on independent footage.
 
-## 18 · `not-claimed` · Limits (45 s)
+## 18 · `v31-fix` · Version 3.1: the fix (60 s)
 
-What we will not claim. No statistical significance for flight results: V2 had 4 fire locations and V3 has 8 test maps, so we report directions and how consistent they are, and we decided that before running. Single flights in the replay or the live demo are illustrations. Everything is simulated: camera frames, a grid fire model, a one-mile area, and in V3 the smoke in the images does not follow the wind. The data-efficiency curve is one choice of clips and 8 test clips. Detector flights repeat only to about a minute. And the simulator ran about 2 percent slow under detector load.
+So we fixed it, and called it Version 3.1. Three changes. One: TRACK now also visits the squares around the fire; when one shows smoke it joins the fire on the map and the drone moves on, so it follows the spread. Two: both drones go to the fire and split its squares equally along its longer side, because in V3 one drone often had nothing to do. Three: we changed what we measure to what matters for monitoring: how much of the fire the drones actually saw. "Fire covered" is the share of the squares that caught fire that a camera saw while they burned. The fire starts in the centre so both drones can reach it, and flights are 10 minutes. Everything was written down before the 120 test flights, and every adjustment was made on separate practice maps.
 
-## 19 · `integrity` · How it was run (45 s)
+## 19 · `v31-result` · V3.1 result (75 s)
 
-How it was run. All five experiments, four in V2 plus V3, had their design and reading rule committed before they ran, and every later change is written down; in V3 that is two amendments to the fire-tuning rule and the back-up map rule the practice flight triggered. Two V1 harness problems were found and fixed, and V1's conclusions held. GPU spend was about 37 dollars for 20 trained models; all simulation ran on a laptop virtual machine, and V3 alone was 120 flights over about a day and a half. An independent read-only audit recomputed the V2 two-drone tables from the raw logs and they matched. One V3 flight lost its data when the machine restarted; it was flown again unchanged, and that is recorded.
+The 120 flights. First row, fire covered: the patrol sees about a third of the squares that burn; the detector-guided drones see 55 to 63 percent. That holds on 8 of 8 maps for Model A, 7 for C100 and 6 for B. In V3 the patrol actually covered more of the fire than Model A; fixing TRACK turned that around. The false-alarm row is the V3 finding again: Model B spends a quarter of its drone time on false alarms, on every map; A and C100 almost none. And the scarce-data result holds too: with only 2 real clips, adding synthetic images, C10, puts almost twice as much of the fire on the map as real-only R10, on all 8 maps.
+If asked / honest limits: A versus B on fire covered agrees on only 5 of 8 maps, so no ranking; both drones tracked in about 70 percent of flights; and two drones still see only about 60 percent of a fire that embers spread.
 
-## 20 · `close` · In one breath (20 s)
+## 20 · `not-claimed` · Limits (45 s)
 
-In one breath: a noisy detector needs a memory; scarce real footage needs synthetic help; two drones need a better reason to share; and a drone that stays on a fire needs a detector that doesn't cry wolf. Thank you. I'm happy to take questions, and I can open any flight in the replay.
+What we will not claim. V3.1 was designed after watching V3 fly; it was adjusted only on practice maps, its rules were fixed before its test flights, and V3 stays reported as recorded, including the flights where a drone got stuck. No statistical significance for flight results: V2 had 4 fire locations and V3 has 8 test maps, so we report directions and how consistent they are, and we decided that before running. Single flights in the replay or the live demo are illustrations. Everything is simulated: camera frames, a grid fire model, a one-mile area, and in V3 the smoke in the images does not follow the wind. The data-efficiency curve is one choice of clips and 8 test clips. Detector flights repeat only to about a minute. And the simulator ran about 2 percent slow under detector load.
+
+## 21 · `integrity` · How it was run (45 s)
+
+How it was run. All six experiments, four in V2 plus V3 and V3.1, had their design and reading rule committed before they ran, and every later change is written down; in V3 that is two amendments to the fire-tuning rule and the back-up map rule the practice flight triggered. Two V1 harness problems were found and fixed, and V1's conclusions held. GPU spend was about 37 dollars for 20 trained models; all simulation ran on a laptop virtual machine, and V3 alone was 120 flights over about a day and a half. An independent read-only audit recomputed the V2 two-drone tables from the raw logs and they matched. Flights lost to machine restarts in V3 and V3.1 were flown again unchanged, and every one is recorded.
+
+## 22 · `close` · In one breath (20 s)
+
+In one breath: a noisy detector needs a memory; scarce real footage needs synthetic help; two drones need a better reason to share; and a drone that stays on a fire needs a detector that doesn't cry wolf, and that looks around it. Thank you. I'm happy to take questions, and I can open any flight in the replay.
