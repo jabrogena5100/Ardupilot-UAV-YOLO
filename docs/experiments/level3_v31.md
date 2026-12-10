@@ -97,4 +97,29 @@ F6 0.56 (0.31); no false alarms; area flown over 0.44. Weak point: when embers t
 
 ## Results
 
-(pending)
+120 held-out flights (2026-12-09 to 12-10; 600 s each; batch 1 patrol, A0-2, B2s0-2, C100s0-2; batch 2 C10s0-2, R10s0-1), all complete.
+Lost or interrupted attempts are kept under `.stale*` names and were re-flown (two VM outages, one stop by the owner, and a port clash
+of a local replay server with the camera service at 09:18-09:37 on 2026-12-09 that failed flights at start-up before any flying).
+Generated tables: `level3_v31/summary.md`, `per_run.csv`, `contrasts.json` (`eval/level3_v31_analyze.py`).
+
+| family mean over the 8 maps | patrol | A | B | C100 | C10 | R10 |
+|---|---|---|---|---|---|---|
+| F5 fire covered | 0.35 | 0.63 | 0.55 | 0.58 | 0.62 | 0.49 |
+| F1 fire in view | 0.07 | 0.16 | 0.15 | 0.16 | 0.17 | 0.14 |
+| F2 picture age (s) | 94 | 60 | 65 | 64 | 61 | 66 |
+| F3 fire on the map | 0 | 0.60 | 0.47 | 0.56 | 0.60 | 0.32 |
+| F4 wrong squares on the map | 0 | 0.13 | 2.76 | 0.18 | 0.82 | 1.63 |
+| F8 false-alarm UAV-s | 0 | 11 | 329 | 19 | 92 | 184 |
+| track balance (descriptive) | - | 0.44 | 0.38 | 0.45 | 0.49 | 0.17 |
+
+Readings (rule of section 3):
+1. **Against the patrol** every detector family has more of the fire in view, a fresher picture and new squares seen sooner (7-8 of 8
+   maps); fire covered A 8/8, B 6/8, C100 7/8 higher. (In v3, re-measured post hoc, A covered less than the patrol: the TRACK fix
+   reversed this.)
+2. **Model comparison**: B has more wrong squares and more false-alarm time than A and than C100 on 8 of 8 maps (as in v3). A vs B on
+   fire in view, picture age and fire on the map: no clear direction (5 of 8). C100 vs B: C100 more fire on the map (6/8). C100 vs A:
+   differences consistent in sign but small (picture age +4 s, 0.05 squares, 8 UAV-s), read as about equal.
+3. **Scarce real data**: C10 beats R10 on fire on the map (8/8), fire in view (6/8), picture age (6/8), wrong squares (7/8) and
+   false-alarm time (7/8), as in v3.
+Limits: both UAVs tracked in about 70 % of detector flights (balance 0.38-0.49; R10 0.17); the centre start makes first detection
+trivial (2-5 s); two UAVs see about 60 % of a fire that embers spread; one fuel/wind setting, 8 maps, no significance claims.

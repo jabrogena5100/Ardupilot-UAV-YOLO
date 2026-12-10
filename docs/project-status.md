@@ -710,3 +710,18 @@ models (~430 s). Patrol covers more and reaches the start square earlier than ev
 and fire-in-view (6/7). One run (R10s0-4003) lost to a VM restart before flushing; re-flown unchanged.
 * 2026-12-07 deck (claude.ai artifact, private): 5 V3 slides added (why, fire with the 4001 arrival map, TRACK, result table, C10 vs
   R10); cover, limits, integrity (4-CPU VM, 5/5 pre-registered) and close updated; every slide's speaker notes = `docs/v3/SLIDE_SCRIPT.md`.
+
+## 2026-12-08 to 12-10 Level 3 v3.1: TRACK follows the spread, centre start, fire-focused measures (120 flights, CPU, no spend)
+
+* Found by the owner watching a live v3 flight: v3 TRACK parked on one known square (a UAV stayed >= 5 min on one square in 38 of
+  103 tracking flights; 34 watched a single square all flight). v3 results stand as recorded, with this limitation; v3 re-measured
+  post hoc with the fire measures in `docs/experiments/level3_v3_fire/` (all 120 flights; a no-stuck subset is descriptive only).
+* v3.1 (`docs/experiments/level3_v31.md`, `eval/level3_v31.py`): TRACK probes the fire's neighbours, both UAVs split the fire
+  equally, fire starts in the centre 2x2 block, start look, 600 s. Outcome measures changed (owner) to watching the fire: fire
+  covered, fire in view, picture age, fire on the map, wrong squares, false-alarm time (`eval/level3_v31_analyze.py`).
+* Results (Results section of the pre-registration): every detector beats the patrol on watching the fire (fire covered A 0.63,
+  C10 0.62, C100 0.58, B 0.55, R10 0.49, patrol 0.35); B worst on false alarms (8/8 maps); C10 beats R10 (fire on the map 8/8).
+* Live page: "Fire covered" replaces area flown over; reloads on a new flight. Standalone replays: `dashboard/replay_v3_build.py`
+  (copies in `~/transfer/replays`, a static site in `~/transfer/site` for Cloudflare Pages, owner deploys).
+* Lessons: the VM stops when the Windows host sleeps; nothing may listen on 8765 (camera service port) while a queue runs.
+* Next: deck and speaker script (v3 TRACK wording, v3.1 slides), V3_PLAIN_WORDS.md, final report.
